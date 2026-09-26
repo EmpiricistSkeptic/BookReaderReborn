@@ -23,10 +23,12 @@ import BottomSheet from '@gorhom/bottom-sheet';
 import { apiRequest } from '../services/apiService';
 import { AuthContext } from '../contexts/AuthContext';
 import { SelectionContext } from '../contexts/SelectionContext';
-import TranslationBottomSheet, { TranslationResult, ChunkTranslationState, ThemeConfig } from '../components/TranslationBottomSheet';
+import TranslationBottomSheet, { TranslationResult, WordAnalysis, ChunkTranslationState, ThemeConfig } from '../components/TranslationBottomSheet';
 import { processTextToStructuredChunks } from '../utils/textProcessor';
 import BookPage from '../components/BookPage';
 import Paginator, { StructuredItem, PageStyle } from '../components/Paginator';
+import ReadingStatsModal from '../components/ReadingStatsModal';
+import { useReadingStats } from '../hooks/useReadingStats';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -94,6 +96,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const { user } = useAuth();
   const { bookId, initialChapterOrder, initialLastReadPage = 1 } = route.params;
   const { setSelectedWord } = useSelection();
+  const { stats: readingStats, recordWordClick } = useReadingStats(bookId);
+  const [statsModalVisible, setStatsModalVisible] = useState<boolean>(false);
 
   // --- Состояния ---
   const [chapterData, setChapterData] = useState<ChapterResponse | null>(null);
@@ -109,6 +113,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const lineHeight = useMemo(() => fontSize * 1.6, [fontSize]);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
   const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null);
+  const [wordAnalysis, setWordAnalysis] = useState<WordAnalysis | null>(null);
+  const [isLoadingWordAnalysis, setIsLoadingWordAnalysis] = useState<boolean>(false);
+  const [wordAnalysisError, setWordAnalysisError] = useState<string | null>(null);
   const [chunkTranslations, setChunkTranslations] = useState<Record<number, ChunkTranslationState>>({});
   const [translationService, setTranslationService] = useState<'microsoft' | 'deepl' | 'deepseek'>('deepseek');
   const [speakingIdentifier, setSpeakingIdentifier] = useState<string | null>(null);
@@ -503,15 +510,24 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         return;
       }
 
+      recordWordClick();
+
       bottomSheetRef.current?.expand();
       setIsTranslating(true);
       setTranslationResult(null);
+      setWordAnalysis(null);
+      setWordAnalysisError(null);
+      setIsLoadingWordAnalysis(false);
       try {
-        const result = (await apiRequest('/translate/', 'POST', {
+        const result = (await apiRequest('/translations/', 'POST', {
           text: cleanedWord,
           book: bookId,
           service: translationService,
         })) as TranslationResult;
+        console.log(
+          'TRANSLATION RESULT FROM API:',
+          JSON.stringify(result, null, 2)
+        );
         setTranslationResult(result);
       } catch (e: any) {
         setTranslationResult({ error: e?.response?.data?.error || 'Failed to complete the translation.' });
@@ -522,6 +538,40 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     [bookId, translationService, setSelectedWord]
   );
 
+  const loadWordAnalysis = useCallback(async () => {
+    const translationId = translationResult?.id;
+
+    if (!translationId) {
+      setWordAnalysisError("Translation ID is unavailable.");
+      return;
+    }
+
+    if (wordAnalysis || isLoadingWordAnalysis) {
+      return;
+    }
+
+    setIsLoadingWordAnalysis(true);
+    setWordAnalysisError(null);
+
+    try {
+      const result = (await apiRequest(
+        `/translations/${translationId}/word-analysis/`,
+        "POST",
+        {}
+      )) as WordAnalysis;
+
+      setWordAnalysis(result);
+    } catch (e: any) {
+      setWordAnalysisError(
+        e?.response?.data?.error ||
+        e?.response?.data?.detail ||
+        "Failed to load word analysis."
+      );
+    } finally {
+      setIsLoadingWordAnalysis(false);
+    }
+  }, [translationResult, wordAnalysis, isLoadingWordAnalysis]);
+
   const handleChunkTranslate = useCallback(
     async (chunk: StructuredItem) => {
       const chunkIndex = chunk.originalIndex;
@@ -530,7 +580,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       setChunkTranslations((prev) => ({ ...prev, [chunkIndex]: { isTranslating: true, text: null, error: null } }));
 
       try {
-        const result = (await apiRequest('/translate/', 'POST', {
+        const result = (await apiRequest('/translations/', 'POST', {
           text: chunk.content,
           book: bookId,
           service: translationService,
@@ -677,8 +727,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
               Chapter {currentOrder} of {totalChapters || '...'}
             </Text>
           </View>
-          <TouchableOpacity style={styles.iconButton}>
-            <Ionicons name="bookmark-outline" size={22} color={currentTheme.tint} />
+          <TouchableOpacity style={styles.iconButton} onPress={() => setStatsModalVisible(true)}>
+            <Ionicons name="ellipsis-vertical" size={22} color={currentTheme.tint} />
           </TouchableOpacity>
         </Animated.View>
 
@@ -748,10 +798,21 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         bottomSheetRef={bottomSheetRef}
         isTranslating={isTranslating}
         translationResult={translationResult}
+
+        wordAnalysis={wordAnalysis}
+        isLoadingWordAnalysis={isLoadingWordAnalysis}
+        wordAnalysisError={wordAnalysisError}
+        onLoadWordAnalysis={loadWordAnalysis}
+
         theme={currentTheme}
         onChange={handleSheetChanges}
         onSpeak={handleSpeak}
         bookLanguage={chapterData?.chapter?.book_language || 'en-US'}
+      />
+      <ReadingStatsModal
+        visible={statsModalVisible}
+        onClose={() => setStatsModalVisible(false)}
+        stats={readingStats}
       />
     </GestureHandlerRootView>
   );

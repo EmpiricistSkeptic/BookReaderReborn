@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.stasstoun.bookreader",
-      "versionCode": 1,
+      "versionCode": 15,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,11 +33,11 @@
     "expo-splash-screen",
     {
       "image": "./assets/images/splash-icon.png",
-      "imageWidth": 280,
+      "imageWidth": 300,
       "resizeMode": "contain",
-      "backgroundColor": "#1e3c72",
+      "backgroundColor": "#020D22",
       "dark": {
-        "backgroundColor": "#1e3c72"
+        "backgroundColor": "#020D22"
       }
     }
   ]

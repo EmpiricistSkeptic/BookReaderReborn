@@ -18,6 +18,7 @@ import {
 import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { RouteProp } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
@@ -243,9 +244,11 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
     }
   }, []);
 
-  useEffect(() => {
-    fetchBooks();
-  }, [fetchBooks]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchBooks();
+    }, [fetchBooks])
+  );
 
   const handleBookPress = (book: Book) => {
     navigation.navigate(book.user_progress ? 'BookReader' : 'BookDetail', {
