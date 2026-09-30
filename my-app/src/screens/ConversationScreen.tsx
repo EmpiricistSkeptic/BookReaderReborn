@@ -86,7 +86,7 @@ interface MessageBubbleProps {
 const AiAvatar: React.FC = memo(() => (
   <View style={styles.avatarWrapper}>
     <LinearGradient
-      colors={['#6366f1', '#3b82f6']}
+      colors={['#587FB2', '#426A9A']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.aiAvatarGradient}
@@ -94,7 +94,7 @@ const AiAvatar: React.FC = memo(() => (
       <Ionicons
         name="sparkles"
         size={13}
-        color="#ffffff"
+        color="#F4F8FF"
         style={styles.iconCentered}
       />
     </LinearGradient>
@@ -104,7 +104,7 @@ const AiAvatar: React.FC = memo(() => (
 const UserAvatar: React.FC = memo(() => (
   <View style={styles.avatarWrapper}>
     <LinearGradient
-      colors={['#3b82f6', '#1d4ed8']}
+      colors={['#4E78AA', '#355F8F']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.userAvatarGradient}
@@ -112,7 +112,7 @@ const UserAvatar: React.FC = memo(() => (
       <Ionicons
         name="person"
         size={13}
-        color="#ffffff"
+        color="#F4F8FF"
         style={styles.iconCentered}
       />
     </LinearGradient>
@@ -126,11 +126,16 @@ const ChatHeaderBanner: React.FC<ChatHeaderBannerProps> = memo(
     <View style={styles.headerBannerContainer}>
       <LinearGradient
         colors={[
-          'rgba(255, 255, 255, 0.08)',
-          'rgba(255, 255, 255, 0.03)',
+          'rgba(38, 66, 102, 0.62)',
+          'rgba(15, 29, 47, 0.96)',
+          'rgba(11, 25, 42, 0.98)',
         ]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={styles.headerBannerGradient}
       >
+        <View style={styles.headerBannerGlow} />
+
         <View style={styles.headerBannerContent}>
           {onBackPress && (
             <TouchableOpacity
@@ -141,26 +146,28 @@ const ChatHeaderBanner: React.FC<ChatHeaderBannerProps> = memo(
               <Ionicons
                 name="chevron-back"
                 size={20}
-                color="#ffffff"
+                color="#DCEBFA"
                 style={{ paddingRight: 2 }}
               />
             </TouchableOpacity>
           )}
 
           <View style={styles.headerBannerAvatarWrapper}>
-            <LinearGradient
-              colors={['#6366f1', '#3b82f6']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.headerBannerAvatar}
-            >
-              <Ionicons
-                name="sparkles"
-                size={18}
-                color="#fff"
-                style={styles.iconCentered}
-              />
-            </LinearGradient>
+            <View style={styles.headerBannerAvatarOuter}>
+              <LinearGradient
+                colors={['#6489B9', '#426A9A', '#344F7A']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.headerBannerAvatar}
+              >
+                <Ionicons
+                  name="sparkles"
+                  size={18}
+                  color="#F4F8FF"
+                  style={styles.iconCentered}
+                />
+              </LinearGradient>
+            </View>
 
             <View style={styles.onlineStatusDot} />
           </View>
@@ -172,6 +179,12 @@ const ChatHeaderBanner: React.FC<ChatHeaderBannerProps> = memo(
               </Text>
 
               <View style={styles.aiBadgeTag}>
+                <Ionicons
+                  name="sparkles"
+                  size={9}
+                  color="#C9DDF3"
+                  style={styles.aiBadgeIcon}
+                />
                 <Text style={styles.aiBadgeTagText}>
                   PRO AI
                 </Text>
@@ -180,6 +193,13 @@ const ChatHeaderBanner: React.FC<ChatHeaderBannerProps> = memo(
 
             <Text style={styles.headerBannerSubtitle}>
               Online • Always ready to help you practice
+            </Text>
+          </View>
+
+          <View style={styles.headerLivePill}>
+            <View style={styles.headerLiveDot} />
+            <Text style={styles.headerLiveText}>
+              LIVE
             </Text>
           </View>
         </View>
@@ -213,25 +233,27 @@ const ChatEmptyState: React.FC<ChatEmptyStateProps> = memo(
           <View style={styles.aiBadgeWrapper}>
             <LinearGradient
               colors={[
-                'rgba(99, 102, 241, 0.35)',
-                'rgba(59, 130, 246, 0.05)',
+                'rgba(72, 112, 161, 0.22)',
+                'rgba(53, 95, 143, 0.03)',
               ]}
               style={styles.aiBadgeGlow}
             />
 
-            <LinearGradient
-              colors={['#6366f1', '#3b82f6']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.emptyStateAvatar}
-            >
-              <Ionicons
-                name="sparkles"
-                size={36}
-                color="#fff"
-                style={styles.iconCentered}
-              />
-            </LinearGradient>
+            <View style={styles.emptyStateAvatarOuter}>
+              <LinearGradient
+                colors={['#6489B9', '#426A9A', '#344F7A']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.emptyStateAvatar}
+              >
+                <Ionicons
+                  name="sparkles"
+                  size={34}
+                  color="#F4F8FF"
+                  style={styles.iconCentered}
+                />
+              </LinearGradient>
+            </View>
           </View>
 
           <Text style={styles.emptyStateTitle}>
@@ -259,7 +281,7 @@ const ChatEmptyState: React.FC<ChatEmptyStateProps> = memo(
                   <Ionicons
                     name={prompt.icon}
                     size={18}
-                    color="#60a5fa"
+                    color="#AFC9E6"
                     style={styles.iconCentered}
                   />
                 </View>
@@ -271,7 +293,7 @@ const ChatEmptyState: React.FC<ChatEmptyStateProps> = memo(
                 <Ionicons
                   name="chevron-forward"
                   size={16}
-                  color="rgba(255, 255, 255, 0.3)"
+                  color="rgba(220, 235, 250, 0.28)"
                 />
               </TouchableOpacity>
             ))}
@@ -394,7 +416,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(
 
         {isUser ? (
           <LinearGradient
-            colors={['#3b82f6', '#1d4ed8']}
+            colors={['#4D79AB', '#355F8F']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[
@@ -867,7 +889,7 @@ export default function ConversationScreen({
       <View style={styles.loadingMoreContainer}>
         <ActivityIndicator
           size="small"
-          color="#60a5fa"
+          color="#AFC9E6"
         />
       </View>
     );
@@ -876,12 +898,12 @@ export default function ConversationScreen({
   if (loading) {
     return (
       <LinearGradient
-        colors={['#121d33', '#1e3c72']}
+        colors={['#071426', '#0D1B2A', '#10243A']}
         style={styles.centered}
       >
         <ActivityIndicator
           size="large"
-          color="#60a5fa"
+          color="#AFC9E6"
         />
       </LinearGradient>
     );
@@ -904,9 +926,9 @@ export default function ConversationScreen({
   return (
     <LinearGradient
       colors={[
-        '#101b2e',
-        '#1a335d',
-        '#1e3c72',
+        '#071426',
+        '#0D1B2A',
+        '#10243A',
       ]}
       style={[
         styles.container,
@@ -979,7 +1001,7 @@ export default function ConversationScreen({
               value={input}
               onChangeText={setInput}
               placeholder="Ask your AI teacher..."
-              placeholderTextColor="rgba(255, 255, 255, 0.4)"
+              placeholderTextColor="rgba(220, 235, 250, 0.38)"
               multiline
             />
 
@@ -1000,12 +1022,12 @@ export default function ConversationScreen({
                 colors={
                   input.trim().length > 0
                     ? [
-                        '#3b82f6',
-                        '#2563eb',
+                        '#527BAE',
+                        '#355F8F',
                       ]
                     : [
-                        'rgba(255,255,255,0.1)',
-                        'rgba(255,255,255,0.05)',
+                        'rgba(255,255,255,0.08)',
+                        'rgba(255,255,255,0.04)',
                       ]
                 }
                 style={
@@ -1017,8 +1039,8 @@ export default function ConversationScreen({
                   size={18}
                   color={
                     input.trim().length > 0
-                      ? '#ffffff'
-                      : 'rgba(255,255,255,0.3)'
+                      ? '#F4F8FF'
+                      : 'rgba(220,235,250,0.28)'
                   }
                   style={styles.iconCentered}
                 />
@@ -1051,53 +1073,77 @@ const styles = StyleSheet.create({
 
   // --- HEADER BANNER ---
   headerBannerContainer: {
-    marginBottom: 8,
+    marginBottom: 10,
     marginTop: 4,
     marginHorizontal: 16,
   },
   headerBannerGradient: {
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    paddingVertical: 10,
+    borderColor: 'rgba(121, 165, 218, 0.24)',
+    paddingVertical: 11,
     paddingHorizontal: 12,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  headerBannerGlow: {
+    position: 'absolute',
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(74, 116, 170, 0.08)',
+    top: -65,
+    left: -35,
   },
   headerBannerContent: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   headerBackButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.045)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(175, 201, 230, 0.12)',
   },
   headerBannerAvatarWrapper: {
     position: 'relative',
-    marginRight: 10,
+    marginRight: 11,
+  },
+  headerBannerAvatarOuter: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    padding: 2,
+    backgroundColor: 'rgba(132, 171, 217, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(175, 201, 230, 0.16)',
   },
   headerBannerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: '100%',
+    height: '100%',
+    borderRadius: 13,
     justifyContent: 'center',
     alignItems: 'center',
   },
   onlineStatusDot: {
     position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: '#22c55e',
-    borderWidth: 1.5,
-    borderColor: '#101b2e',
+    bottom: -1,
+    right: -1,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#7FCF9A',
+    borderWidth: 2,
+    borderColor: '#10243A',
   },
   headerBannerTextGroup: {
     flex: 1,
@@ -1110,26 +1156,55 @@ const styles = StyleSheet.create({
   headerBannerTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#ffffff',
+    color: '#F4F8FF',
   },
   aiBadgeTag: {
-    backgroundColor: 'rgba(99, 102, 241, 0.25)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(86, 121, 164, 0.19)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
     borderWidth: 1,
-    borderColor: 'rgba(165, 180, 252, 0.3)',
+    borderColor: 'rgba(175, 201, 230, 0.18)',
+  },
+  aiBadgeIcon: {
+    marginRight: 3,
   },
   aiBadgeTagText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#a5b4fc',
+    color: '#C9DDF3',
     letterSpacing: 0.5,
   },
   headerBannerSubtitle: {
     fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.65)',
-    marginTop: 1,
+    color: 'rgba(220, 235, 250, 0.58)',
+    marginTop: 2,
+  },
+  headerLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: 'rgba(127, 207, 154, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(127, 207, 154, 0.16)',
+  },
+  headerLiveDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#7FCF9A',
+    marginRight: 5,
+  },
+  headerLiveText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#A4D9B4',
+    letterSpacing: 0.8,
   },
 
   // --- EMPTY STATE STYLES ---
@@ -1151,32 +1226,41 @@ const styles = StyleSheet.create({
   },
   aiBadgeGlow: {
     position: 'absolute',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+  },
+  emptyStateAvatarOuter: {
+    width: 82,
+    height: 82,
+    borderRadius: 25,
+    padding: 3,
+    backgroundColor: 'rgba(121, 165, 218, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(175, 201, 230, 0.16)',
+    shadowColor: '#426A9A',
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
+    elevation: 8,
   },
   emptyStateAvatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: '100%',
+    height: '100%',
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#6366f1',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
-    elevation: 10,
   },
   emptyStateTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#ffffff',
+    color: '#F4F8FF',
     textAlign: 'center',
     letterSpacing: 0.3,
   },
   emptyStateSubtitle: {
     fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: 'rgba(220, 235, 250, 0.66)',
     textAlign: 'center',
     marginTop: 8,
     lineHeight: 20,
@@ -1189,34 +1273,41 @@ const styles = StyleSheet.create({
   promptsTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: 'rgba(220, 235, 250, 0.4)',
     marginBottom: 10,
     letterSpacing: 1.2,
     textAlign: 'left',
     paddingLeft: 4,
   },
   promptButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
-    borderRadius: 16,
+    backgroundColor: '#0F1D2F',
+    borderRadius: 15,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(121, 165, 218, 0.13)',
     paddingVertical: 12,
     paddingHorizontal: 14,
     marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.13,
+    shadowRadius: 6,
+    elevation: 2,
   },
   promptIconBadge: {
-    width: 30,
-    height: 30,
+    width: 31,
+    height: 31,
     borderRadius: 10,
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    backgroundColor: 'rgba(66, 106, 154, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(121, 165, 218, 0.12)',
   },
   promptText: {
-    color: 'rgba(255, 255, 255, 0.95)',
+    color: '#E8F1FA',
     fontSize: 13,
     fontWeight: '500',
     flex: 1,
@@ -1246,7 +1337,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: 'rgba(175, 201, 230, 0.18)',
   },
   userAvatarGradient: {
     width: 28,
@@ -1256,7 +1347,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: 'rgba(175, 201, 230, 0.16)',
   },
 
   // --- BUBBLES ---
@@ -1268,28 +1359,33 @@ const styles = StyleSheet.create({
   userMessageBubble: {
     borderRadius: 18,
     borderBottomRightRadius: 4,
-    shadowColor: '#1d4ed8',
+    shadowColor: '#355F8F',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 6,
-    elevation: 4,
+    elevation: 3,
   },
   aiMessageBubble: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#16263B',
     borderRadius: 18,
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(121, 165, 218, 0.12)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 1,
   },
   userMessageText: {
     fontSize: 14.5,
-    color: '#ffffff',
+    color: '#F4F8FF',
     fontWeight: '500',
     lineHeight: 21,
   },
   aiMessageText: {
     fontSize: 14.5,
-    color: 'rgba(255, 255, 255, 0.95)',
+    color: '#E8F1FA',
     lineHeight: 21,
   },
 
@@ -1304,7 +1400,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#60a5fa',
+    backgroundColor: '#88B2DD',
     marginHorizontal: 3,
   },
 
@@ -1312,25 +1408,30 @@ const styles = StyleSheet.create({
   inputContainer: {
     paddingHorizontal: 14,
     paddingTop: 8,
-    backgroundColor: 'rgba(16, 27, 46, 0.85)',
+    backgroundColor: 'rgba(7, 20, 38, 0.92)',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: 'rgba(121, 165, 218, 0.1)',
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#0F1D2F',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(121, 165, 218, 0.2)',
     paddingHorizontal: 14,
     paddingVertical: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 7,
+    elevation: 2,
   },
   input: {
     flex: 1,
     minHeight: 38,
     maxHeight: 120,
-    color: '#ffffff',
+    color: '#F4F8FF',
     fontSize: 14.5,
     paddingTop: Platform.OS === 'ios' ? 8 : 6,
     paddingBottom: 8,
@@ -1344,10 +1445,12 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   sendButtonGradient: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 235, 250, 0.12)',
   },
 });

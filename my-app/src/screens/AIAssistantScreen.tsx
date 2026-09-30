@@ -51,37 +51,37 @@ export const MODE_INFO: Record<ConversationMode, ModeConfig> = {
   [ConversationMode.DEFAULT]: {
     title: 'General Tutor',
     icon: 'school-outline',
-    colors: ['#4a72d8', '#2a5298'],
+    colors: ['#587FB2', '#426A9A'],
     description: 'Ask anything about languages and get instant explanations.',
   },
   [ConversationMode.GRAMMAR]: {
     title: 'Grammar Lab',
     icon: 'library-outline',
-    colors: ['#5C6BC0', '#3949AB'],
+    colors: ['#7187B8', '#526A9A'],
     description: 'Master grammar step by step with clear explanations.',
   },
   [ConversationMode.VOCABULARY]: {
     title: 'Vocabulary Builder',
     icon: 'book-outline',
-    colors: ['#43A047', '#2E7D32'],
+    colors: ['#5D899D', '#416C7E'],
     description: 'Expand your word stock and learn phrases naturally.',
   },
   [ConversationMode.ROLEPLAY]: {
     title: 'Role Play',
     icon: 'people-outline',
-    colors: ['#FF7043', '#E64A19'],
+    colors: ['#7185A8', '#53667F'],
     description: 'Practice real-life situations and spoken confidence.',
   },
   [ConversationMode.CONVERSATION]: {
     title: 'Conversation Club',
     icon: 'chatbubbles-outline',
-    colors: ['#26A69A', '#00695C'],
+    colors: ['#568D8B', '#3B6D6A'],
     description: 'Improve fluency through natural dialogue practice.',
   },
   [ConversationMode.WRITING]: {
     title: 'Writing Coach',
     icon: 'create-outline',
-    colors: ['#AB47BC', '#7B1FA2'],
+    colors: ['#7789AF', '#596B8C'],
     description: 'Receive detailed feedback on texts, essays, and emails.',
   },
 };
@@ -124,7 +124,7 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(({ item, onPress,
     return (
       <TouchableOpacity onPress={onDelete} style={styles.deleteButton} activeOpacity={0.8}>
         <Animated.View style={{ transform: [{ translateX: trans }] }}>
-          <Ionicons name="trash-outline" size={24} color="#fff" />
+          <Ionicons name="trash-outline" size={24} color="#F4D9DC" />
         </Animated.View>
       </TouchableOpacity>
     );
@@ -140,7 +140,7 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(({ item, onPress,
         >
           {/* Иконка и градиент в зависимости от режима */}
           <LinearGradient colors={modeInfo.colors} style={styles.itemIcon}>
-            <Ionicons name={modeInfo.icon} size={22} color="#fff" />
+            <Ionicons name={modeInfo.icon} size={22} color="#F4F8FF" />
           </LinearGradient>
 
           <View style={styles.itemContent}>
@@ -160,7 +160,9 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(({ item, onPress,
             </Text>
           </View>
 
-          <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
+          <View style={styles.itemArrow}>
+            <Ionicons name="chevron-forward" size={18} color="rgba(220,235,250,0.42)" />
+          </View>
         </TouchableOpacity>
       </Swipeable>
     </View>
@@ -276,20 +278,56 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
 
   if (loading && conversations.length === 0) {
     return (
-      <LinearGradient colors={['#1e3c72', '#2a5298']} style={styles.centered}>
-        <ActivityIndicator size="large" color="#fff" />
+      <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.centered}>
+        <ActivityIndicator size="large" color="#AFC9E6" />
       </LinearGradient>
     );
   }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <LinearGradient colors={['#1e3c72', '#2a5298']} style={styles.container}>
+      <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.container}>
         {/* ЭТАП 9. ХЕДЕР (AI Teacher) */}
-        <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
-          <Text style={styles.headerTitle}>AI Teacher</Text>
-          <Text style={styles.headerSubtitle}>Choose a learning mode or continue practicing</Text>
-          <View style={styles.headerDecorator} />
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+          <LinearGradient
+            colors={[
+              'rgba(38,66,102,0.68)',
+              'rgba(15,29,47,0.96)',
+            ]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.headerCard}
+          >
+            <View style={styles.headerTopRow}>
+              <View style={styles.headerAiIconOuter}>
+                <LinearGradient
+                  colors={['#587FB2', '#426A9A']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.headerAiIcon}
+                >
+                  <Ionicons name="sparkles" size={18} color="#F4F8FF" />
+                </LinearGradient>
+              </View>
+
+              <View style={styles.headerBadge}>
+                <View style={styles.headerBadgeDot} />
+                <Text style={styles.headerBadgeText}>AI TUTOR</Text>
+              </View>
+            </View>
+
+            <Text style={styles.headerTitle}>AI Teacher</Text>
+            <Text style={styles.headerSubtitle}>Choose a learning mode or continue practicing</Text>
+
+            <View style={styles.headerBottomRow}>
+              <View style={styles.headerDecorator} />
+
+              <View style={styles.headerStatus}>
+                <Ionicons name="flash-outline" size={10} color="#AFC9E6" />
+                <Text style={styles.headerStatusText}>Personalized practice</Text>
+              </View>
+            </View>
+          </LinearGradient>
         </View>
 
         {/* СПИСОК РАЗГОВОРОВ */}
@@ -306,7 +344,17 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
           /* ЭТАП 8. EMPTY STATE */
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="sparkles-outline" size={80} color="rgba(255,255,255,0.4)" />
+              <View style={styles.emptyIconOuter}>
+                <LinearGradient
+                  colors={['#587FB2', '#355F8F']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.emptyIcon}
+                >
+                  <Ionicons name="sparkles" size={30} color="#F4F8FF" />
+                </LinearGradient>
+              </View>
+
               <Text style={styles.emptyText}>Start Your Journey</Text>
               <Text style={styles.emptySubText}>
                 Choose an AI learning mode and start your first lesson!
@@ -315,12 +363,16 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
           }
           contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: insets.bottom + 110 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#fff" />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#AFC9E6"
+            />
           }
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.3}
           ListFooterComponent={() =>
-            isMoreLoading ? <ActivityIndicator style={{ marginVertical: 20 }} color="#fff" /> : null
+            isMoreLoading ? <ActivityIndicator style={{ marginVertical: 20 }} color="#AFC9E6" /> : null
           }
         />
 
@@ -330,8 +382,8 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
           style={[styles.fabContainer, { bottom: insets.bottom + 60 }]}
           activeOpacity={0.8}
         >
-          <LinearGradient colors={['#4a72d8', '#2a5298']} style={styles.fab}>
-            <Ionicons name="add" size={36} color="#fff" />
+          <LinearGradient colors={['#426A9A', '#355F8F']} style={styles.fab}>
+            <Ionicons name="add" size={34} color="#F4F8FF" />
           </LinearGradient>
         </TouchableOpacity>
 
@@ -352,13 +404,25 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
             <View style={[styles.modalContent, { paddingBottom: insets.bottom + 20 }]}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalHandle} />
+
+                <View style={styles.modalAiIconOuter}>
+                  <LinearGradient
+                    colors={['#587FB2', '#355F8F']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.modalAiIcon}
+                  >
+                    <Ionicons name="sparkles" size={18} color="#F4F8FF" />
+                  </LinearGradient>
+                </View>
+
                 <Text style={styles.modalTitle}>Choose AI Mode</Text>
                 <Text style={styles.modalSubtitle}>Select how you want to learn today</Text>
               </View>
 
               {isCreating ? (
                 <View style={styles.modalLoadingContainer}>
-                  <ActivityIndicator size="large" color="#4a72d8" />
+                  <ActivityIndicator size="large" color="#AFC9E6" />
                   <Text style={styles.modalLoadingText}>Preparing your lesson...</Text>
                 </View>
               ) : (
@@ -375,14 +439,23 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
                         onPress={() => handleSelectModeAndCreate(modeKey)}
                         activeOpacity={0.7}
                       >
-                        <LinearGradient colors={info.colors} style={styles.modeIconContainer}>
-                          <Ionicons name={info.icon} size={24} color="#fff" />
+                        <LinearGradient
+                          colors={info.colors}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={styles.modeIconContainer}
+                        >
+                          <Ionicons name={info.icon} size={24} color="#F4F8FF" />
                         </LinearGradient>
+
                         <View style={styles.modeTextContainer}>
                           <Text style={styles.modeCardTitle}>{info.title}</Text>
                           <Text style={styles.modeCardDescription}>{info.description}</Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color="#aaa" />
+
+                        <View style={styles.modeArrow}>
+                          <Ionicons name="chevron-forward" size={18} color="#AFC9E6" />
+                        </View>
                       </TouchableOpacity>
                     );
                   })}
@@ -407,43 +480,123 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
-    paddingBottom: 20,
-    paddingHorizontal: 25,
+    paddingBottom: 8,
+    paddingHorizontal: 16,
+  },
+  headerCard: {
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.2)',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 5,
+  },
+  headerAiIconOuter: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    padding: 2,
+    backgroundColor: 'rgba(175,201,230,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.13)',
+  },
+  headerAiIcon: {
+    flex: 1,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(127,207,154,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(127,207,154,0.13)',
+  },
+  headerBadgeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#7FCF9A',
+    marginRight: 5,
+  },
+  headerBadgeText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#A4D9B4',
+    letterSpacing: 0.7,
   },
   headerTitle: {
-    fontSize: 34,
-    fontWeight: 'bold',
-    color: '#fff',
+    fontSize: 23,
+    fontWeight: '800',
+    color: '#F4F8FF',
     textAlign: 'left',
+    letterSpacing: 0.1,
   },
   headerSubtitle: {
-    fontSize: 15,
-    color: 'rgba(255,255,255,0.8)',
+    fontSize: 11,
+    color: 'rgba(220,235,250,0.58)',
     textAlign: 'left',
-    marginTop: 6,
+    marginTop: 2,
+  },
+  headerBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 7,
   },
   headerDecorator: {
-    height: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    height: 1,
+    backgroundColor: 'rgba(175,201,230,0.25)',
     borderRadius: 1,
-    marginTop: 20,
-    width: '35%',
+    width: '24%',
+  },
+  headerStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 7,
+    backgroundColor: 'rgba(66,106,154,0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.1)',
+  },
+  headerStatusText: {
+    fontSize: 8,
+    fontWeight: '700',
+    color: '#AFC9E6',
+    marginLeft: 4,
+    letterSpacing: 0.1,
   },
   itemOuterContainer: {
     marginBottom: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.16,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 3,
   },
   itemContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: '#0F1D2F',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: 'rgba(121,165,218,0.14)',
     padding: 14,
     overflow: 'hidden',
   },
@@ -454,43 +607,76 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.12)',
   },
   itemContent: {
     flex: 1,
     paddingRight: 8,
   },
   itemModeTag: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
+    letterSpacing: 0.7,
+    marginBottom: 3,
   },
   itemTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: '#F2F7FD',
   },
   itemSubtitle: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.7)',
-    marginTop: 3,
+    color: 'rgba(220,235,250,0.56)',
+    marginTop: 4,
+  },
+  itemArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.035)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.08)',
   },
   emptyContainer: {
     justifyContent: 'center',
     alignItems: 'center',
-    paddingTop: '30%',
-    opacity: 0.85,
+    paddingTop: '25%',
+    opacity: 0.9,
+    paddingHorizontal: 20,
+  },
+  emptyIconOuter: {
+    width: 84,
+    height: 84,
+    borderRadius: 25,
+    padding: 3,
+    backgroundColor: 'rgba(121,165,218,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.13)',
+    shadowColor: '#426A9A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  emptyIcon: {
+    flex: 1,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   emptyText: {
     fontSize: 22,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.9)',
+    color: '#EAF2FF',
     marginTop: 20,
   },
   emptySubText: {
     fontSize: 15,
-    color: 'rgba(255,255,255,0.65)',
+    color: 'rgba(220,235,250,0.58)',
     marginTop: 8,
     textAlign: 'center',
     paddingHorizontal: 40,
@@ -506,14 +692,16 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.18)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
     elevation: 8,
   },
   deleteButton: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: '#7F3944',
     justifyContent: 'center',
     alignItems: 'center',
     width: 75,
@@ -523,39 +711,57 @@ const styles = StyleSheet.create({
   /* СТИЛИ МОДАЛЬНОГО ОКНА (BOTTOM SHEET) */
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(2,8,18,0.72)',
     justifyContent: 'flex-end',
   },
   modalBackdrop: {
     flex: 1,
   },
   modalContent: {
-    backgroundColor: '#1e293b',
+    backgroundColor: '#0D1B2A',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 12,
-    maxHeight: '80%',
+    maxHeight: '84%',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.18)',
   },
   modalHeader: {
     alignItems: 'center',
     marginBottom: 20,
   },
   modalHandle: {
-    width: 40,
+    width: 42,
     height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(175,201,230,0.2)',
     borderRadius: 2,
-    marginBottom: 15,
+    marginBottom: 16,
+  },
+  modalAiIconOuter: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    padding: 2,
+    backgroundColor: 'rgba(121,165,218,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.15)',
+    marginBottom: 11,
+  },
+  modalAiIcon: {
+    flex: 1,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   modalTitle: {
     fontSize: 22,
-    fontWeight: 'bold',
-    color: '#fff',
+    fontWeight: '800',
+    color: '#F4F8FF',
   },
   modalSubtitle: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.6)',
+    color: 'rgba(220,235,250,0.55)',
     marginTop: 4,
   },
   modalScrollView: {
@@ -567,19 +773,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalLoadingText: {
-    color: '#fff',
+    color: '#DCEBFA',
     marginTop: 15,
     fontSize: 15,
   },
   modeCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 12,
+    backgroundColor: '#16263B',
+    borderRadius: 17,
+    padding: 13,
+    marginBottom: 11,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(121,165,218,0.13)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 2,
   },
   modeIconContainer: {
     width: 48,
@@ -588,6 +799,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.12)',
   },
   modeTextContainer: {
     flex: 1,
@@ -595,13 +808,24 @@ const styles = StyleSheet.create({
   },
   modeCardTitle: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
+    fontWeight: '700',
+    color: '#F2F7FD',
   },
   modeCardDescription: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.6)',
-    marginTop: 3,
+    color: 'rgba(220,235,250,0.54)',
+    marginTop: 4,
     lineHeight: 16,
   },
+  modeArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: 'rgba(66,106,154,0.16)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.1)',
+  },
 });
+

@@ -1018,8 +1018,9 @@ export default function DictionaryScreen() {
   return (
     <LinearGradient
       colors={[
-        "#1e3c72",
-        "#2a5298",
+        "#071426",
+        "#0D1B2A",
+        "#10243A",
       ]}
       style={[
         styles.container,
@@ -1036,8 +1037,8 @@ export default function DictionaryScreen() {
       <View style={styles.header}>
         <LinearGradient
           colors={[
-            "#4e7ac7",
-            "#385a94",
+            "#294A73",
+            "#162B47",
           ]}
           style={styles.logoCircle}
         >
@@ -1064,15 +1065,16 @@ export default function DictionaryScreen() {
 
         <LinearGradient
           colors={[
-            "#fff",
+            "rgba(255,255,255,0)",
+            "rgba(170,205,255,0.9)",
             "rgba(255,255,255,0)",
           ]}
           start={{
-            x: 0.2,
+            x: 0,
             y: 0,
           }}
           end={{
-            x: 0.8,
+            x: 1,
             y: 0,
           }}
           style={
@@ -1101,12 +1103,12 @@ export default function DictionaryScreen() {
             <Ionicons
               name="search"
               size={18}
-              color="rgba(255,255,255,0.8)"
+              color="rgba(220,235,250,0.65)"
             />
 
             <TextInput
               placeholder="Search word or translation"
-              placeholderTextColor="rgba(255,255,255,0.6)"
+              placeholderTextColor="rgba(220,230,242,0.42)"
               value={query}
               onChangeText={
                 setQuery
@@ -1127,7 +1129,7 @@ export default function DictionaryScreen() {
                 <Ionicons
                   name="close-circle"
                   size={18}
-                  color="rgba(255,255,255,0.6)"
+                  color="rgba(220,230,242,0.5)"
                 />
               </TouchableOpacity>
             )}
@@ -1146,7 +1148,7 @@ export default function DictionaryScreen() {
             <Ionicons
               name="options-outline"
               size={20}
-              color="#1e3c72"
+              color="#18304D"
             />
 
             <Text
@@ -1192,7 +1194,7 @@ export default function DictionaryScreen() {
                   <Ionicons
                     name="language-outline"
                     size={13}
-                    color="#fff"
+                    color="#B9D8FA"
                   />
 
                   <Text
@@ -1245,7 +1247,7 @@ export default function DictionaryScreen() {
                   <Ionicons
                     name="analytics-outline"
                     size={13}
-                    color="#fff"
+                    color="#B9D8FA"
                   />
 
                   <Text
@@ -1276,7 +1278,7 @@ export default function DictionaryScreen() {
                 <Ionicons
                   name="close"
                   size={13}
-                  color="#fff"
+                  color="#F4DCE0"
                 />
 
                 <Text
@@ -1309,7 +1311,7 @@ export default function DictionaryScreen() {
             >
               <ActivityIndicator
                 size="large"
-                color="#fff"
+                color="#DCEBFA"
               />
 
               <Text
@@ -1329,7 +1331,7 @@ export default function DictionaryScreen() {
               <Ionicons
                 name="cloud-offline-outline"
                 size={48}
-                color="rgba(255,255,255,0.5)"
+                color="rgba(220,235,250,0.42)"
               />
 
               <Text
@@ -1397,7 +1399,7 @@ export default function DictionaryScreen() {
                   >
                     <ActivityIndicator
                       size="small"
-                      color="#fff"
+                      color="#DCEBFA"
                     />
                   </View>
                 ) : null
@@ -1411,7 +1413,7 @@ export default function DictionaryScreen() {
                   <Ionicons
                     name="book-outline"
                     size={48}
-                    color="rgba(255,255,255,0.5)"
+                    color="rgba(220,235,250,0.42)"
                   />
 
                   <Text
@@ -1497,7 +1499,7 @@ export default function DictionaryScreen() {
                 <Ionicons
                   name="close"
                   size={22}
-                  color="#fff"
+                  color="#EAF2FF"
                 />
               </TouchableOpacity>
             </View>
@@ -1884,8 +1886,8 @@ const WordCard: React.FC<
       >
         <LinearGradient
           colors={[
-            "rgba(255,255,255,0.12)",
-            "rgba(67,97,158,0.14)",
+            "rgba(121,165,218,0.34)",
+            "rgba(53,84,125,0.18)",
           ]}
           style={
             styles.bookItemBorder
@@ -1987,7 +1989,7 @@ const WordCard: React.FC<
                   <Ionicons
                     name="copy-outline"
                     size={18}
-                    color="rgba(255,255,255,0.75)"
+                    color="#AFC9E6"
                   />
                 </TouchableOpacity>
 
@@ -2012,7 +2014,7 @@ const WordCard: React.FC<
                     <Ionicons
                       name="trash-outline"
                       size={18}
-                      color="#ffb4b4"
+                      color="#E99DA5"
                     />
                   )}
                 </TouchableOpacity>
@@ -2094,7 +2096,7 @@ const WordCard: React.FC<
                   <Ionicons
                     name="analytics-outline"
                     size={17}
-                    color="rgba(255,255,255,0.5)"
+                    color="rgba(185,208,233,0.42)"
                   />
 
                   <Text
@@ -2179,7 +2181,7 @@ const WordCard: React.FC<
                       : "chevron-down"
                   }
                   size={20}
-                  color="rgba(255,255,255,0.7)"
+                  color="rgba(220,235,250,0.58)"
                 />
               </TouchableOpacity>
             )}
@@ -2452,7 +2454,7 @@ const WordCard: React.FC<
                     <Ionicons
                       name="server-outline"
                       size={14}
-                      color="rgba(255,255,255,0.45)"
+                      color="rgba(185,208,233,0.40)"
                     />
 
                     <Text
@@ -2572,7 +2574,7 @@ const styles =
       paddingBottom: 14,
       borderBottomWidth: 1,
       borderBottomColor:
-        "rgba(255,255,255,0.06)",
+        "rgba(149,180,219,0.10)",
     },
 
     logoCircle: {
@@ -2583,14 +2585,17 @@ const styles =
         "center",
       alignItems: "center",
       marginBottom: 10,
-      elevation: 6,
+      borderWidth: 1,
+      borderColor:
+        "rgba(180,210,245,0.20)",
+      elevation: 7,
       shadowColor: "#000",
       shadowOffset: {
         width: 0,
-        height: 4,
+        height: 5,
       },
-      shadowOpacity: 0.25,
-      shadowRadius: 6,
+      shadowOpacity: 0.30,
+      shadowRadius: 7,
     },
 
     logoIcon: {
@@ -2599,31 +2604,43 @@ const styles =
 
     headerTextBlock: {
       backgroundColor:
-        "rgba(0,0,0,0.12)",
-      paddingHorizontal: 18,
+        "rgba(255,255,255,0.045)",
+      paddingHorizontal: 20,
       paddingVertical: 6,
-      borderRadius: 10,
+      borderRadius: 11,
       marginBottom: 6,
+      borderWidth: 1,
+      borderColor:
+        "rgba(255,255,255,0.055)",
     },
 
     title: {
       fontSize: 22,
       fontWeight: "700",
       color: "#fff",
+      letterSpacing: 0.8,
+      textShadowColor:
+        "rgba(0,0,0,0.35)",
+      textShadowOffset: {
+        width: 0,
+        height: 2,
+      },
+      textShadowRadius: 4,
     },
 
     subtitle: {
       fontSize: 14,
       color:
-        "rgba(255,255,255,0.85)",
+        "rgba(215,226,240,0.76)",
+      letterSpacing: 0.1,
     },
 
     subtitleUnderline: {
       height: 2,
-      width: 40,
+      width: 48,
       marginTop: 6,
       borderRadius: 1,
-      opacity: 0.7,
+      opacity: 0.9,
     },
 
     // --------------------------------------------------------
@@ -2646,35 +2663,58 @@ const styles =
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
+      minHeight: 46,
       backgroundColor:
-        "rgba(255,255,255,0.06)",
-      paddingHorizontal: 12,
+        "rgba(13,29,48,0.90)",
+      paddingHorizontal: 13,
       paddingVertical: 8,
-      borderRadius: 12,
+      borderRadius: 13,
       gap: 8,
+      borderWidth: 1,
+      borderColor:
+        "rgba(155,189,228,0.12)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 4,
+      },
+      shadowOpacity: 0.20,
+      shadowRadius: 6,
+      elevation: 4,
     },
 
     searchInput: {
       flex: 1,
       color: "#fff",
-      marginLeft: 8,
+      marginLeft: 2,
       fontSize: 14,
     },
 
     filterButton: {
-      minHeight: 44,
+      minHeight: 46,
       paddingHorizontal: 13,
-      borderRadius: 12,
+      borderRadius: 13,
       justifyContent:
         "center",
       alignItems: "center",
       flexDirection: "row",
       gap: 6,
-      backgroundColor: "#fff",
+      backgroundColor: "#E4EDF7",
+      borderWidth: 1,
+      borderColor:
+        "rgba(255,255,255,0.45)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 4,
+      },
+      shadowOpacity: 0.22,
+      shadowRadius: 6,
+      elevation: 5,
     },
 
     filterButtonText: {
-      color: "#1e3c72",
+      color: "#18304D",
       fontSize: 13,
       fontWeight: "700",
     },
@@ -2684,56 +2724,62 @@ const styles =
     // --------------------------------------------------------
 
     activeFiltersContainer: {
-      height: 36,
-      marginTop: 4,
-      marginBottom: 2,
+      height: 38,
+      marginTop: 5,
+      marginBottom: 3,
       overflow: "hidden",
     },
 
     activeFiltersScroll: {
-      height: 36,
+      height: 38,
       flexGrow: 0,
     },
 
     activeFiltersRow: {
-      height: 36,
+      height: 38,
       alignItems: "center",
       gap: 6,
       paddingHorizontal: 0,
     },
 
     activeFilterChip: {
-      height: 28,
+      height: 29,
       flexDirection: "row",
       alignItems: "center",
       gap: 5,
       backgroundColor:
-        "rgba(255,255,255,0.14)",
-      borderRadius: 10,
+        "rgba(62,96,137,0.34)",
+      borderRadius: 9,
       paddingHorizontal: 9,
       flexShrink: 0,
+      borderWidth: 1,
+      borderColor:
+        "rgba(141,183,231,0.12)",
     },
 
     activeFilterText: {
-      color: "#fff",
+      color: "#EAF2FF",
       fontSize: 11,
       fontWeight: "600",
     },
 
     clearFiltersChip: {
-      height: 28,
+      height: 29,
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
       backgroundColor:
-        "rgba(231,76,60,0.3)",
-      borderRadius: 10,
+        "rgba(166,57,69,0.22)",
+      borderRadius: 9,
       paddingHorizontal: 9,
       flexShrink: 0,
+      borderWidth: 1,
+      borderColor:
+        "rgba(220,115,126,0.13)",
     },
 
     clearFiltersText: {
-      color: "#fff",
+      color: "#F4DCE0",
       fontSize: 11,
       fontWeight: "700",
     },
@@ -2744,7 +2790,7 @@ const styles =
 
     listWrapper: {
       flex: 1,
-      marginTop: 0,
+      marginTop: 2,
     },
 
     centeredContainer: {
@@ -2758,7 +2804,7 @@ const styles =
 
     loadingTitle: {
       marginTop: 12,
-      color: "#fff",
+      color: "#EAF2FF",
       fontSize: 16,
       fontWeight: "600",
     },
@@ -2766,7 +2812,7 @@ const styles =
     emptyTitle: {
       fontSize: 18,
       fontWeight: "700",
-      color: "#fff",
+      color: "#F4F8FF",
       marginTop: 12,
       textAlign: "center",
     },
@@ -2774,23 +2820,35 @@ const styles =
     emptySubtitle: {
       fontSize: 14,
       color:
-        "rgba(255,255,255,0.7)",
+        "rgba(205,220,237,0.62)",
       marginTop: 6,
       textAlign: "center",
+      lineHeight: 20,
     },
 
     tryAgainButton: {
       marginTop: 20,
-      paddingVertical: 8,
-      paddingHorizontal: 16,
+      paddingVertical: 10,
+      paddingHorizontal: 18,
       backgroundColor:
-        "rgba(255,255,255,0.1)",
-      borderRadius: 12,
+        "rgba(72,111,157,0.35)",
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor:
+        "rgba(157,194,233,0.13)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 3,
+      },
+      shadowOpacity: 0.15,
+      shadowRadius: 5,
+      elevation: 3,
     },
 
     tryAgainButtonText: {
-      color: "#fff",
-      fontWeight: "600",
+      color: "#EAF2FF",
+      fontWeight: "700",
     },
 
     footerLoader: {
@@ -2807,16 +2865,27 @@ const styles =
       justifyContent:
         "flex-end",
       backgroundColor:
-        "rgba(0,0,0,0.55)",
+        "rgba(2,8,17,0.68)",
     },
 
     filterModal: {
       maxHeight: "88%",
       backgroundColor:
-        "#1b2535",
+        "#0F1D2F",
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       paddingTop: 18,
+      borderTopWidth: 1,
+      borderTopColor:
+        "rgba(160,196,237,0.13)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: -6,
+      },
+      shadowOpacity: 0.35,
+      shadowRadius: 12,
+      elevation: 14,
     },
 
     filterModalHeader: {
@@ -2829,14 +2898,15 @@ const styles =
     },
 
     filterModalTitle: {
-      color: "#fff",
+      color: "#F4F8FF",
       fontSize: 22,
       fontWeight: "700",
+      letterSpacing: 0.2,
     },
 
     filterModalSubtitle: {
       color:
-        "rgba(255,255,255,0.55)",
+        "rgba(211,225,241,0.55)",
       fontSize: 13,
       marginTop: 4,
     },
@@ -2846,10 +2916,13 @@ const styles =
       height: 38,
       borderRadius: 19,
       backgroundColor:
-        "rgba(255,255,255,0.08)",
+        "rgba(255,255,255,0.07)",
       justifyContent:
         "center",
       alignItems: "center",
+      borderWidth: 1,
+      borderColor:
+        "rgba(255,255,255,0.06)",
     },
 
     filterModalContent: {
@@ -2858,10 +2931,11 @@ const styles =
     },
 
     filterSectionTitle: {
-      color: "#fff",
+      color: "#EDF4FC",
       fontSize: 15,
       fontWeight: "700",
       marginBottom: 10,
+      letterSpacing: 0.15,
     },
 
     filterOptionsRow: {
@@ -2876,14 +2950,14 @@ const styles =
     },
 
     filterOption: {
-      minHeight: 38,
+      minHeight: 39,
       paddingHorizontal: 12,
       borderRadius: 11,
       backgroundColor:
-        "rgba(255,255,255,0.07)",
+        "rgba(255,255,255,0.055)",
       borderWidth: 1,
       borderColor:
-        "rgba(255,255,255,0.05)",
+        "rgba(162,194,229,0.08)",
       flexDirection: "row",
       alignItems: "center",
       gap: 5,
@@ -2891,14 +2965,22 @@ const styles =
 
     filterOptionActive: {
       backgroundColor:
-        "rgba(78,122,199,0.8)",
+        "#355F8F",
       borderColor:
-        "rgba(255,255,255,0.2)",
+        "rgba(181,215,250,0.22)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 3,
+      },
+      shadowOpacity: 0.18,
+      shadowRadius: 5,
+      elevation: 3,
     },
 
     filterOptionText: {
       color:
-        "rgba(255,255,255,0.75)",
+        "rgba(219,230,242,0.72)",
       fontSize: 13,
       fontWeight: "600",
     },
@@ -2915,7 +2997,9 @@ const styles =
       paddingBottom: 20,
       borderTopWidth: 1,
       borderTopColor:
-        "rgba(255,255,255,0.06)",
+        "rgba(155,189,228,0.09)",
+      backgroundColor:
+        "rgba(9,20,34,0.35)",
     },
 
     clearAllButton: {
@@ -2926,12 +3010,15 @@ const styles =
         "center",
       alignItems: "center",
       backgroundColor:
+        "rgba(255,255,255,0.055)",
+      borderWidth: 1,
+      borderColor:
         "rgba(255,255,255,0.07)",
     },
 
     clearAllButtonText: {
       color:
-        "rgba(255,255,255,0.8)",
+        "rgba(225,234,244,0.78)",
       fontSize: 14,
       fontWeight: "700",
     },
@@ -2944,7 +3031,18 @@ const styles =
         "center",
       alignItems: "center",
       backgroundColor:
-        "#4e7ac7",
+        "#426A9A",
+      borderWidth: 1,
+      borderColor:
+        "rgba(174,210,246,0.15)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 4,
+      },
+      shadowOpacity: 0.20,
+      shadowRadius: 6,
+      elevation: 5,
     },
 
     applyFiltersButtonText: {
@@ -2962,23 +3060,26 @@ const styles =
       shadowColor: "#000",
       shadowOffset: {
         width: 0,
-        height: 6,
+        height: 7,
       },
-      shadowOpacity: 0.25,
-      shadowRadius: 6,
-      elevation: 6,
+      shadowOpacity: 0.28,
+      shadowRadius: 9,
+      elevation: 7,
     },
 
     bookItemBorder: {
-      borderRadius: 14,
-      padding: 1.5,
+      borderRadius: 16,
+      padding: 1.2,
     },
 
     bookItem: {
-      borderRadius: 12,
+      borderRadius: 15,
       padding: 14,
       backgroundColor:
-        "#1c2533",
+        "#16263B",
+      borderWidth: 1,
+      borderColor:
+        "rgba(255,255,255,0.05)",
     },
 
     cardTopRow: {
@@ -2997,7 +3098,15 @@ const styles =
     bookTitle: {
       fontSize: 20,
       fontWeight: "700",
-      color: "#fff",
+      color: "#F7FAFE",
+      letterSpacing: 0.1,
+      textShadowColor:
+        "rgba(0,0,0,0.30)",
+      textShadowOffset: {
+        width: 0,
+        height: 1,
+      },
+      textShadowRadius: 3,
     },
 
     metaRow: {
@@ -3015,24 +3124,28 @@ const styles =
       paddingVertical: 4,
       borderRadius: 8,
       backgroundColor:
-        "rgba(255,255,255,0.1)",
+        "rgba(106,148,198,0.18)",
+      borderWidth: 1,
+      borderColor:
+        "rgba(160,198,237,0.10)",
     },
 
     languageBadgeText: {
       fontSize: 11,
       fontWeight: "800",
-      color: "#fff",
+      color: "#DCEBFA",
+      letterSpacing: 0.2,
     },
 
     languageArrow: {
       color:
-        "rgba(255,255,255,0.5)",
+        "rgba(205,225,244,0.42)",
       fontSize: 11,
     },
 
     languageName: {
       color:
-        "rgba(255,255,255,0.55)",
+        "rgba(205,220,237,0.56)",
       fontSize: 11,
       flexShrink: 1,
     },
@@ -3047,70 +3160,81 @@ const styles =
       height: 36,
       borderRadius: 10,
       backgroundColor:
-        "rgba(255,255,255,0.06)",
+        "rgba(255,255,255,0.055)",
       justifyContent:
         "center",
       alignItems: "center",
+      borderWidth: 1,
+      borderColor:
+        "rgba(255,255,255,0.05)",
     },
 
     deleteButton: {
       backgroundColor:
-        "rgba(180,60,60,0.12)",
+        "rgba(175,61,73,0.12)",
+      borderColor:
+        "rgba(216,102,113,0.10)",
     },
 
     translationArea: {
-      marginTop: 14,
-      paddingTop: 13,
-      paddingBottom: 12,
+      marginTop: 15,
+      paddingTop: 14,
+      paddingBottom: 14,
+      paddingHorizontal: 11,
+      backgroundColor:
+        "rgba(7,20,35,0.38)",
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor:
-        "rgba(255,255,255,0.06)",
+        "rgba(159,192,229,0.08)",
+      borderRadius: 10,
     },
 
     translationLabel: {
       color:
-        "rgba(255,255,255,0.45)",
+        "rgba(182,210,237,0.45)",
       fontSize: 10,
       fontWeight: "800",
-      letterSpacing: 1,
-      marginBottom: 4,
+      letterSpacing: 1.1,
+      marginBottom: 5,
     },
 
     translationValue: {
-      color:
-        "rgba(255,255,255,0.95)",
+      color: "#F2F7FD",
       fontSize: 18,
       fontWeight: "600",
+      lineHeight: 24,
     },
 
     alternativesPreview: {
-      marginTop: 11,
+      marginTop: 12,
+      paddingHorizontal: 2,
     },
 
     alternativesPreviewLabel: {
       color:
-        "rgba(255,255,255,0.4)",
+        "rgba(182,210,237,0.38)",
       fontSize: 10,
       fontWeight: "800",
       letterSpacing: 1,
-      marginBottom: 4,
+      marginBottom: 5,
     },
 
     alternativesPreviewText: {
       color:
-        "rgba(255,255,255,0.72)",
+        "rgba(221,232,243,0.70)",
       fontSize: 13,
       lineHeight: 19,
     },
 
     analysisActionRow: {
-      marginTop: 14,
+      marginTop: 15,
       flexDirection: "row",
       alignItems: "center",
       justifyContent:
         "space-between",
       gap: 10,
+      paddingTop: 2,
     },
 
     notAnalyzedBlock: {
@@ -3123,8 +3247,9 @@ const styles =
     notAnalyzedText: {
       flex: 1,
       color:
-        "rgba(255,255,255,0.45)",
+        "rgba(190,211,232,0.44)",
       fontSize: 12,
+      lineHeight: 17,
     },
 
     analyzeButton: {
@@ -3134,10 +3259,21 @@ const styles =
         "center",
       gap: 6,
       backgroundColor:
-        "#4e7ac7",
+        "#426A9A",
       paddingHorizontal: 13,
       paddingVertical: 9,
       borderRadius: 10,
+      borderWidth: 1,
+      borderColor:
+        "rgba(180,215,248,0.15)",
+      shadowColor: "#000",
+      shadowOffset: {
+        width: 0,
+        height: 3,
+      },
+      shadowOpacity: 0.20,
+      shadowRadius: 5,
+      elevation: 4,
     },
 
     analyzeButtonText: {
@@ -3147,11 +3283,14 @@ const styles =
     },
 
     analysisToggle: {
-      marginTop: 14,
-      minHeight: 42,
+      marginTop: 15,
+      minHeight: 44,
       borderRadius: 11,
       backgroundColor:
-        "rgba(142,213,250,0.08)",
+        "rgba(99,154,211,0.10)",
+      borderWidth: 1,
+      borderColor:
+        "rgba(137,189,236,0.10)",
       flexDirection: "row",
       alignItems: "center",
       justifyContent:
@@ -3172,11 +3311,11 @@ const styles =
     },
 
     analysisContainer: {
-      marginTop: 14,
-      paddingTop: 14,
+      marginTop: 15,
+      paddingTop: 15,
       borderTopWidth: 1,
       borderTopColor:
-        "rgba(255,255,255,0.07)",
+        "rgba(155,189,228,0.08)",
     },
 
     analysisHeader: {
@@ -3186,15 +3325,16 @@ const styles =
     },
 
     analysisLemma: {
-      color: "#fff",
+      color: "#F4F8FF",
       fontSize: 24,
       fontWeight: "800",
+      letterSpacing: 0.15,
     },
 
     analysisIpa: {
       marginTop: 5,
       color:
-        "rgba(255,255,255,0.6)",
+        "rgba(210,225,240,0.60)",
       fontSize: 15,
     },
 
@@ -3204,16 +3344,20 @@ const styles =
       paddingVertical: 4,
       borderRadius: 8,
       backgroundColor:
-        "rgba(255,255,255,0.08)",
+        "rgba(96,144,194,0.15)",
+      borderWidth: 1,
+      borderColor:
+        "rgba(152,193,233,0.10)",
     },
 
     posBadgeText: {
       color:
-        "rgba(255,255,255,0.82)",
+        "rgba(219,235,249,0.82)",
       fontSize: 12,
       fontWeight: "700",
       textTransform:
         "uppercase",
+      letterSpacing: 0.3,
     },
 
     analysisSection: {
@@ -3221,16 +3365,20 @@ const styles =
     },
 
     analysisSectionTitle: {
-      color: "#fff",
+      color: "#F0F6FD",
       fontSize: 14,
       fontWeight: "800",
       marginBottom: 8,
+      letterSpacing: 0.15,
     },
 
     grammarBox: {
       borderRadius: 10,
       backgroundColor:
-        "rgba(255,255,255,0.04)",
+        "rgba(255,255,255,0.035)",
+      borderWidth: 1,
+      borderColor:
+        "rgba(156,193,230,0.06)",
       paddingHorizontal: 11,
       paddingVertical: 4,
     },
@@ -3243,19 +3391,19 @@ const styles =
       paddingVertical: 7,
       borderBottomWidth: 1,
       borderBottomColor:
-        "rgba(255,255,255,0.05)",
+        "rgba(159,192,229,0.05)",
     },
 
     grammarKey: {
       color:
-        "rgba(255,255,255,0.55)",
+        "rgba(201,219,235,0.52)",
       fontSize: 12,
       flex: 1,
     },
 
     grammarValue: {
       color:
-        "rgba(255,255,255,0.9)",
+        "rgba(238,245,251,0.90)",
       fontSize: 12,
       fontWeight: "700",
       textAlign: "right",
@@ -3264,7 +3412,7 @@ const styles =
 
     analysisBodyText: {
       color:
-        "rgba(255,255,255,0.82)",
+        "rgba(221,232,243,0.81)",
       fontSize: 14,
       lineHeight: 21,
     },
@@ -3272,17 +3420,17 @@ const styles =
     exampleBox: {
       borderRadius: 11,
       backgroundColor:
-        "rgba(255,255,255,0.04)",
+        "rgba(255,255,255,0.035)",
       borderWidth: 1,
       borderColor:
-        "rgba(255,255,255,0.06)",
+        "rgba(154,190,228,0.08)",
       padding: 11,
       marginBottom: 8,
     },
 
     exampleSource: {
       color:
-        "rgba(255,255,255,0.92)",
+        "rgba(241,247,252,0.93)",
       fontSize: 13,
       lineHeight: 19,
       fontWeight: "600",
@@ -3290,7 +3438,7 @@ const styles =
 
     exampleTranslation: {
       color:
-        "rgba(255,255,255,0.55)",
+        "rgba(205,220,237,0.55)",
       fontSize: 12,
       lineHeight: 18,
       marginTop: 5,
@@ -3301,7 +3449,7 @@ const styles =
       paddingTop: 10,
       borderTopWidth: 1,
       borderTopColor:
-        "rgba(255,255,255,0.05)",
+        "rgba(155,189,228,0.06)",
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
@@ -3309,7 +3457,7 @@ const styles =
 
     analysisFooterText: {
       color:
-        "rgba(255,255,255,0.4)",
+        "rgba(194,214,232,0.38)",
       fontSize: 11,
     },
 
@@ -3323,13 +3471,13 @@ const styles =
 
     serviceText: {
       color:
-        "rgba(255,255,255,0.4)",
+        "rgba(194,214,232,0.40)",
       fontSize: 11,
     },
 
     dateText: {
       color:
-        "rgba(255,255,255,0.3)",
+        "rgba(194,214,232,0.30)",
       fontSize: 10,
     },
   });

@@ -632,6 +632,27 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     [loading, currentOrder, currentPage, fetchChapter, saveProgress]
   );
 
+  // Кнопка «Главы» в шапке: открывает BookDetail, не плодя дубли в стеке.
+  const handleOpenBookDetail = useCallback(async () => {
+    // Сохраняем прогресс явно, чтобы Detail при GET увидел свежие данные.
+    // Пока глава грузится или пагинируется, currentPage ещё недостоверна.
+    if (!loading && !isPaginating) {
+      await saveProgress(currentOrder, currentPage);
+    }
+
+    const routes = navigation.getState().routes;
+    const previousRoute = routes[routes.length - 2];
+
+    if (previousRoute?.name === 'BookDetail') {
+      // Detail уже прямо под нами: просто возвращаемся,
+      // useFocusEffect в Detail обновит данные.
+      navigation.goBack();
+    } else {
+      // Пришли из Library по кнопке ▶: подменяем Reader на Detail.
+      navigation.replace('BookDetail', { bookId });
+    }
+  }, [loading, isPaginating, currentOrder, currentPage, saveProgress, navigation, bookId]);
+
   const goToNextChapter = () =>
     !loading && chapterData && currentOrder < chapterData.total_chapters && changeChapter(currentOrder + 1);
   const goToPrevChapter = () => !loading && currentOrder > 1 && changeChapter(currentOrder - 1);
@@ -727,9 +748,18 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
               Chapter {currentOrder} of {totalChapters || '...'}
             </Text>
           </View>
-          <TouchableOpacity style={styles.iconButton} onPress={() => setStatsModalVisible(true)}>
-            <Ionicons name="ellipsis-vertical" size={22} color={currentTheme.tint} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={handleOpenBookDetail}
+              accessibilityLabel="Chapters"
+            >
+              <Ionicons name="list-outline" size={24} color={currentTheme.tint} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.iconButton} onPress={() => setStatsModalVisible(true)}>
+              <Ionicons name="ellipsis-vertical" size={22} color={currentTheme.tint} />
+            </TouchableOpacity>
+          </View>
         </Animated.View>
 
         <Animated.View
@@ -855,6 +885,7 @@ const styles = StyleSheet.create({
   },
   headerInfo: { alignItems: 'center', flex: 1, marginHorizontal: 10 },
   headerTitle: { fontSize: 16, fontWeight: 'bold' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   progressText: { fontSize: 12 },
   iconButton: { padding: 10 },
   footerContent: { flex: 1, justifyContent: 'space-between', paddingBottom: 5, paddingTop: 5 },

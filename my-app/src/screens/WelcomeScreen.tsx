@@ -29,7 +29,7 @@ export default function WelcomeScreen({ navigation }: Props) {
 
   return (
     <LinearGradient
-      colors={["#1e3c72", "#2a5298"]}
+      colors={["#071426", "#0D1B2A", "#10243A"]}
       style={styles.container}
     >
       <Animated.View
@@ -40,8 +40,17 @@ export default function WelcomeScreen({ navigation }: Props) {
           },
         ]}
       >
-        <View style={styles.logoCircle}>
-          <Text style={styles.logoIcon}>📖</Text>
+        <View style={styles.logoOuter}>
+          <LinearGradient
+            colors={["#4F78A9", "#355F8F"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.logoCircle}
+          >
+            <View style={styles.logoInner}>
+              <Text style={styles.logoIcon}>📖</Text>
+            </View>
+          </LinearGradient>
         </View>
 
         <Text style={styles.title}>Booklingo</Text>
@@ -49,21 +58,32 @@ export default function WelcomeScreen({ navigation }: Props) {
         <Text style={styles.subtitle}>
           Learn languages through reading
         </Text>
+
+        <View style={styles.decorator} />
       </Animated.View>
 
       <View style={styles.buttonContainer}>
         <TouchableOpacity
           style={styles.primaryButton}
           onPress={() => navigation.navigate("Login")}
+          activeOpacity={0.85}
         >
-          <Text style={styles.primaryButtonText}>
-            Login
-          </Text>
+          <LinearGradient
+            colors={["#527BAE", "#355F8F"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.primaryButtonGradient}
+          >
+            <Text style={styles.primaryButtonText}>
+              Login
+            </Text>
+          </LinearGradient>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.secondaryButton}
           onPress={() => navigation.navigate("Register")}
+          activeOpacity={0.85}
         >
           <Text style={styles.secondaryButtonText}>
             Register
@@ -86,40 +106,67 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  logoCircle: {
+  logoOuter: {
     width: width * 0.3,
     height: width * 0.3,
     borderRadius: (width * 0.3) / 2,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
+    padding: 4,
+    backgroundColor: "rgba(121,165,218,0.16)",
 
     shadowColor: "#000",
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 6,
     },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 7,
+  },
+
+  logoCircle: {
+    flex: 1,
+    borderRadius: (width * 0.3) / 2,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.16)",
+  },
+
+  logoInner: {
+    width: "88%",
+    height: "88%",
+    borderRadius: (width * 0.3) / 2,
+    backgroundColor: "rgba(7,20,38,0.38)",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.1)",
   },
 
   logoIcon: {
-    fontSize: 48,
+    fontSize: 44,
   },
 
   title: {
     fontSize: 36,
-    color: "#fff",
-    fontWeight: "700",
+    color: "#F4F8FF",
+    fontWeight: "800",
     letterSpacing: 1,
+    marginTop: 2,
   },
 
   subtitle: {
     fontSize: 16,
-    color: "rgba(255,255,255,0.85)",
+    color: "rgba(220,235,250,0.68)",
     marginTop: 8,
+  },
+
+  decorator: {
+    width: 55,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "rgba(175,201,230,0.35)",
+    marginTop: 16,
   },
 
   buttonContainer: {
@@ -129,38 +176,46 @@ const styles = StyleSheet.create({
   },
 
   primaryButton: {
-    backgroundColor: "#fff",
-    paddingVertical: 14,
     borderRadius: 30,
     marginBottom: 15,
-    alignItems: "center",
+    overflow: "hidden",
 
     shadowColor: "#000",
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 4,
     },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 4,
+    shadowOpacity: 0.25,
+    shadowRadius: 7,
+    elevation: 5,
+  },
+
+  primaryButtonGradient: {
+    paddingVertical: 15,
+    borderRadius: 30,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.16)",
   },
 
   primaryButtonText: {
-    color: "#2a5298",
+    color: "#F4F8FF",
     fontSize: 18,
-    fontWeight: "600",
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
 
   secondaryButton: {
-    borderWidth: 2,
-    borderColor: "#fff",
+    backgroundColor: "rgba(15,29,47,0.42)",
+    borderWidth: 1,
+    borderColor: "rgba(175,201,230,0.3)",
     paddingVertical: 14,
     borderRadius: 30,
     alignItems: "center",
   },
 
   secondaryButtonText: {
-    color: "#fff",
+    color: "#DCEBFA",
     fontSize: 18,
     fontWeight: "600",
   },

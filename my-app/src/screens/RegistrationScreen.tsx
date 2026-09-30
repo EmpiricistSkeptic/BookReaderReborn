@@ -97,7 +97,7 @@ export default function RegisterScreen({
 
   return (
     <LinearGradient
-      colors={["#1e3c72", "#2a5298"]}
+      colors={["#071426", "#0D1B2A", "#10243A"]}
       style={styles.container}
     >
       <KeyboardAvoidingView
@@ -116,8 +116,17 @@ export default function RegisterScreen({
             },
           ]}
         >
-          <View style={styles.logoCircle}>
-            <Text style={styles.logoIcon}>📖</Text>
+          <View style={styles.logoOuter}>
+            <LinearGradient
+              colors={["#4F78A9", "#355F8F"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.logoCircle}
+            >
+              <View style={styles.logoInner}>
+                <Text style={styles.logoIcon}>📖</Text>
+              </View>
+            </LinearGradient>
           </View>
 
           <Text style={styles.title}>
@@ -127,13 +136,15 @@ export default function RegisterScreen({
           <Text style={styles.subtitle}>
             Create your account
           </Text>
+
+          <View style={styles.decorator} />
         </Animated.View>
 
         <View style={styles.form}>
           <TextInput
             style={styles.input}
             placeholder="Email"
-            placeholderTextColor="rgba(46,61,83,0.6)"
+            placeholderTextColor="rgba(220,235,250,0.38)"
             keyboardType="email-address"
             autoCapitalize="none"
             value={formData.email}
@@ -145,7 +156,7 @@ export default function RegisterScreen({
           <TextInput
             style={styles.input}
             placeholder="Username"
-            placeholderTextColor="rgba(46,61,83,0.6)"
+            placeholderTextColor="rgba(220,235,250,0.38)"
             autoCapitalize="none"
             value={formData.username}
             onChangeText={(text) =>
@@ -156,7 +167,7 @@ export default function RegisterScreen({
           <TextInput
             style={styles.input}
             placeholder="Password"
-            placeholderTextColor="rgba(46,61,83,0.6)"
+            placeholderTextColor="rgba(220,235,250,0.38)"
             secureTextEntry
             autoCapitalize="none"
             value={formData.password}
@@ -173,19 +184,27 @@ export default function RegisterScreen({
             ]}
             onPress={handleRegister}
             disabled={loading}
+            activeOpacity={0.85}
           >
             {loading ? (
               <ActivityIndicator
-                color="#2a5298"
+                color="#F4F8FF"
               />
             ) : (
-              <Text
-                style={
-                  styles.primaryButtonText
-                }
+              <LinearGradient
+                colors={["#527BAE", "#355F8F"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.primaryButtonGradient}
               >
-                Register
-              </Text>
+                <Text
+                  style={
+                    styles.primaryButtonText
+                  }
+                >
+                  Register
+                </Text>
+              </LinearGradient>
             )}
           </TouchableOpacity>
 
@@ -194,6 +213,8 @@ export default function RegisterScreen({
             onPress={() =>
               navigation.navigate("Login")
             }
+            disabled={loading}
+            activeOpacity={0.8}
           >
             <Text
               style={
@@ -229,40 +250,67 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
 
-  logoCircle: {
+  logoOuter: {
     width: width * 0.3,
     height: width * 0.3,
     borderRadius: (width * 0.3) / 2,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
+    padding: 4,
+    backgroundColor: "rgba(121,165,218,0.16)",
 
     shadowColor: "#000",
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 6,
     },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 7,
+  },
+
+  logoCircle: {
+    flex: 1,
+    borderRadius: (width * 0.3) / 2,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.16)",
+  },
+
+  logoInner: {
+    width: "88%",
+    height: "88%",
+    borderRadius: (width * 0.3) / 2,
+    backgroundColor: "rgba(7,20,38,0.38)",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.1)",
   },
 
   logoIcon: {
-    fontSize: 48,
+    fontSize: 44,
   },
 
   title: {
     fontSize: 36,
-    color: "#fff",
-    fontWeight: "700",
+    color: "#F4F8FF",
+    fontWeight: "800",
     letterSpacing: 1,
+    marginTop: 2,
   },
 
   subtitle: {
     fontSize: 16,
-    color: "rgba(255,255,255,0.85)",
+    color: "rgba(220,235,250,0.68)",
     marginTop: 8,
+  },
+
+  decorator: {
+    width: 55,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "rgba(175,201,230,0.35)",
+    marginTop: 16,
   },
 
   form: {
@@ -270,45 +318,56 @@ const styles = StyleSheet.create({
   },
 
   input: {
-    backgroundColor: "rgba(255,255,255,0.9)",
+    backgroundColor: "#0F1D2F",
     borderRadius: 30,
     paddingHorizontal: 20,
     paddingVertical: 14,
     marginBottom: 15,
     fontSize: 16,
-    color: "#2e3d53",
+    color: "#F2F7FD",
+    borderWidth: 1,
+    borderColor: "rgba(121,165,218,0.16)",
 
     shadowColor: "#000",
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 3,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
     elevation: 3,
   },
 
   primaryButton: {
-    backgroundColor: "#fff",
     borderRadius: 30,
-    paddingVertical: 14,
+    overflow: "hidden",
+    paddingVertical: 0,
     alignItems: "center",
     marginTop: 10,
 
     shadowColor: "#000",
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 4,
     },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 4,
+    shadowOpacity: 0.25,
+    shadowRadius: 7,
+    elevation: 5,
+  },
+
+  primaryButtonGradient: {
+    width: "100%",
+    paddingVertical: 15,
+    borderRadius: 30,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.16)",
   },
 
   primaryButtonText: {
-    color: "#2a5298",
+    color: "#F4F8FF",
     fontSize: 18,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 
   disabledButton: {
@@ -320,7 +379,7 @@ const styles = StyleSheet.create({
   },
 
   secondaryButtonText: {
-    color: "#fff",
+    color: "#DCEBFA",
     fontSize: 14,
     textDecorationLine: "underline",
   },

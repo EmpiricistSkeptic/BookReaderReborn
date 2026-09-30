@@ -204,9 +204,9 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
-      <LinearGradient colors={['#1e3c72', '#2a5298']} style={styles.container}>
+      <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#fff" />
+          <ActivityIndicator size="large" color="#AFC9E6" />
           <Text style={styles.loadingText}>Loading profile...</Text>
         </View>
       </LinearGradient>
@@ -214,27 +214,70 @@ export default function ProfileScreen() {
   }
 
   return (
-    <LinearGradient colors={['#1e3c72', '#2a5298']} style={styles.container}>
+    <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.avatarContainer} onPress={pickImage}>
-            {profile?.avatar_url ? (
-              <Image source={{ uri: profile.avatar_url }} style={styles.avatar} />
-            ) : (
-              <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person" size={40} color="#fff" />
+          <TouchableOpacity style={styles.profileAvatarWrapper} onPress={pickImage} activeOpacity={0.85}>
+            <LinearGradient
+              colors={['#5D83B5', '#355F8F']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.profileAvatarRing}
+            >
+              <View style={styles.profileAvatarInner}>
+                {profile?.avatar_url ? (
+                  <Image source={{ uri: profile.avatar_url }} style={styles.profileAvatarImage} />
+                ) : (
+                  <View style={styles.profileAvatarPlaceholder}>
+                    <Ionicons name="person" size={42} color="#DCEBFA" />
+                  </View>
+                )}
               </View>
-            )}
-            <View style={styles.avatarEditIcon}>
-              <Ionicons name="camera" size={16} color="#2a5298" />
+            </LinearGradient>
+
+            <View style={styles.profileOnlineDot} />
+
+            <View style={styles.profileAvatarEdit}>
+              <LinearGradient
+                colors={['#EAF2FF', '#C9DDF3']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.profileAvatarEditGradient}
+              >
+                <Ionicons name="camera" size={15} color="#0D1B2A" />
+              </LinearGradient>
             </View>
           </TouchableOpacity>
 
-          <Text style={styles.userName}>
-            {user?.first_name || user?.username || 'User'}
-          </Text>
-          <Text style={styles.userEmail}>{user?.email}</Text>
+          <View style={styles.profileIdentityCard}>
+            <View style={styles.profileNameRow}>
+              <Text style={styles.profileName}>
+                {user?.first_name || user?.username || 'User'}
+              </Text>
+
+              <View style={styles.profileVerifiedBadge}>
+                <Ionicons name="person" size={10} color="#AFC9E6" />
+                <Text style={styles.profileVerifiedText}>PROFILE</Text>
+              </View>
+            </View>
+
+            {user?.username && user?.first_name && (
+              <Text style={styles.profileUsername}>
+                @{user.username}
+              </Text>
+            )}
+
+            <View style={styles.profileEmailRow}>
+              <View style={styles.profileEmailIcon}>
+                <Ionicons name="mail-outline" size={13} color="#AFC9E6" />
+              </View>
+
+              <Text style={styles.profileEmail} numberOfLines={1}>
+                {user?.email || 'No email available'}
+              </Text>
+            </View>
+          </View>
         </View>
 
         {/* Profile Settings */}
@@ -250,7 +293,7 @@ export default function ProfileScreen() {
             }}
           >
             <View style={styles.settingIcon}>
-              <Ionicons name="globe-outline" size={24} color="#2a5298" />
+              <Ionicons name="globe-outline" size={22} color="#AFC9E6" />
             </View>
             <View style={styles.settingContent}>
               <Text style={styles.settingLabel}>Native language</Text>
@@ -260,7 +303,7 @@ export default function ProfileScreen() {
                   : 'Not selected'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(220,235,250,0.45)" />
           </TouchableOpacity>
 
           {/* Language to Learn */}
@@ -272,7 +315,7 @@ export default function ProfileScreen() {
             }}
           >
             <View style={styles.settingIcon}>
-              <Ionicons name="book-outline" size={24} color="#2a5298" />
+              <Ionicons name="book-outline" size={22} color="#AFC9E6" />
             </View>
             <View style={styles.settingContent}>
               <Text style={styles.settingLabel}>Language being studied</Text>
@@ -282,7 +325,7 @@ export default function ProfileScreen() {
                   : 'Not selected'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(220,235,250,0.45)" />
           </TouchableOpacity>
 
           {/* Current Level */}
@@ -291,7 +334,7 @@ export default function ProfileScreen() {
             onPress={() => setShowLevelModal(true)}
           >
             <View style={styles.settingIcon}>
-              <Ionicons name="bar-chart-outline" size={24} color="#2a5298" />
+              <Ionicons name="bar-chart-outline" size={22} color="#AFC9E6" />
             </View>
             <View style={styles.settingContent}>
               <Text style={styles.settingLabel}>Current level</Text>
@@ -301,7 +344,7 @@ export default function ProfileScreen() {
                   : 'Not selected'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(220,235,250,0.45)" />
           </TouchableOpacity>
         </View>
 
@@ -311,7 +354,7 @@ export default function ProfileScreen() {
 
           <View style={styles.settingItem}>
             <View style={styles.settingIcon}>
-              <Ionicons name="calendar-outline" size={24} color="#2a5298" />
+              <Ionicons name="calendar-outline" size={22} color="#AFC9E6" />
             </View>
             <View style={styles.settingContent}>
               <Text style={styles.settingLabel}>Registration date</Text>
@@ -326,7 +369,7 @@ export default function ProfileScreen() {
           {profile?.is_google_user && (
             <View style={styles.settingItem}>
               <View style={styles.settingIcon}>
-                <Ionicons name="logo-google" size={24} color="#2a5298" />
+                <Ionicons name="logo-google" size={22} color="#AFC9E6" />
               </View>
               <View style={styles.settingContent}>
                 <Text style={styles.settingLabel}>Google account</Text>
@@ -338,7 +381,7 @@ export default function ProfileScreen() {
 
         {/* Sign Out Button */}
         <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
-          <Ionicons name="log-out-outline" size={24} color="#ff4444" />
+          <Ionicons name="log-out-outline" size={24} color="#E99DA5" />
           <Text style={styles.signOutText}>Logout</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -352,23 +395,84 @@ export default function ProfileScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              {modalType === 'native' ? 'Native language' : 'Language being studied'}
-            </Text>
-            <ScrollView style={styles.modalList}>
-              {LANGUAGE_OPTIONS.map((option) => (
-                <TouchableOpacity
-                  key={option.value}
-                  style={styles.modalItem}
-                  onPress={() => handleLanguageSelect(option.value)}
-                >
-                  <Text style={styles.modalItemText}>{option.label}</Text>
-                </TouchableOpacity>
-              ))}
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeaderText}>
+                <Text style={styles.modalTitle}>
+                  {modalType === 'native' ? 'Native language' : 'Language being studied'}
+                </Text>
+                <Text style={styles.modalSubtitle}>
+                  Choose the language you want to use
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseButton}
+                onPress={() => setShowLanguageModal(false)}
+              >
+                <Ionicons name="close" size={22} color="#C6D9ED" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+              {LANGUAGE_OPTIONS.map((option) => {
+                const isSelected =
+                  modalType === 'native'
+                    ? profile?.native_language === option.value
+                    : profile?.language_to_learn === option.value;
+
+                return (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[
+                      styles.modalItem,
+                      isSelected && styles.modalItemSelected,
+                    ]}
+                    onPress={() => handleLanguageSelect(option.value)}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.modalItemBadge,
+                        isSelected && styles.modalItemBadgeSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modalItemBadgeText,
+                          isSelected && styles.modalItemBadgeTextSelected,
+                        ]}
+                      >
+                        {option.value.toUpperCase()}
+                      </Text>
+                    </View>
+
+                    <View style={styles.modalItemContent}>
+                      <Text
+                        style={[
+                          styles.modalItemText,
+                          isSelected && styles.modalItemTextSelected,
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                      <Text style={styles.modalItemHint}>
+                        {isSelected ? 'Currently selected' : 'Tap to select'}
+                      </Text>
+                    </View>
+
+                    {isSelected && (
+                      <View style={styles.modalSelectedIcon}>
+                        <Ionicons name="checkmark" size={18} color="#EAF2FF" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
+
             <TouchableOpacity
               style={styles.modalCancelButton}
               onPress={() => setShowLanguageModal(false)}
+              activeOpacity={0.8}
             >
               <Text style={styles.modalCancelButtonText}>Cancel</Text>
             </TouchableOpacity>
@@ -385,21 +489,84 @@ export default function ProfileScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Current level</Text>
-            <ScrollView style={styles.modalList}>
-              {LEVEL_OPTIONS.map((option) => (
-                <TouchableOpacity
-                  key={option.value}
-                  style={styles.modalItem}
-                  onPress={() => handleLevelSelect(option.value)}
-                >
-                  <Text style={styles.modalItemText}>{option.label}</Text>
-                </TouchableOpacity>
-              ))}
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeaderText}>
+                <Text style={styles.modalTitle}>Current level</Text>
+                <Text style={styles.modalSubtitle}>
+                  Choose your current language level
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseButton}
+                onPress={() => setShowLevelModal(false)}
+              >
+                <Ionicons name="close" size={22} color="#C6D9ED" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+              {LEVEL_OPTIONS.map((option) => {
+                const isSelected = profile?.current_level === option.value;
+                const levelDescription = option.label.substring(
+                  option.label.indexOf('-') + 1
+                ).trim();
+
+                return (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[
+                      styles.modalItem,
+                      isSelected && styles.modalItemSelected,
+                    ]}
+                    onPress={() => handleLevelSelect(option.value)}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.modalItemBadge,
+                        styles.levelBadge,
+                        isSelected && styles.modalItemBadgeSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modalItemBadgeText,
+                          styles.levelBadgeText,
+                          isSelected && styles.modalItemBadgeTextSelected,
+                        ]}
+                      >
+                        {option.value}
+                      </Text>
+                    </View>
+
+                    <View style={styles.modalItemContent}>
+                      <Text
+                        style={[
+                          styles.modalItemText,
+                          isSelected && styles.modalItemTextSelected,
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                      <Text style={styles.modalItemHint}>
+                        {isSelected ? 'Currently selected' : levelDescription}
+                      </Text>
+                    </View>
+
+                    {isSelected && (
+                      <View style={styles.modalSelectedIcon}>
+                        <Ionicons name="checkmark" size={18} color="#EAF2FF" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
+
             <TouchableOpacity
               style={styles.modalCancelButton}
               onPress={() => setShowLevelModal(false)}
+              activeOpacity={0.8}
             >
               <Text style={styles.modalCancelButtonText}>Cancel</Text>
             </TouchableOpacity>
@@ -411,7 +578,7 @@ export default function ProfileScreen() {
       {updating && (
         <View style={styles.uploadingOverlay}>
           <View style={styles.uploadingContainer}>
-            <ActivityIndicator size="large" color="#2a5298" />
+            <ActivityIndicator size="large" color="#AFC9E6" />
             <Text style={styles.uploadingText}>Updating...</Text>
           </View>
         </View>
@@ -441,18 +608,18 @@ const styles = StyleSheet.create({
     width: width * 0.25,
     height: width * 0.25,
     borderRadius: (width * 0.25) / 2,
-    borderWidth: 4,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderWidth: 3,
+    borderColor: 'rgba(175,201,230,0.45)',
   },
   avatarPlaceholder: {
     width: width * 0.25,
     height: width * 0.25,
     borderRadius: (width * 0.25) / 2,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: '#16263B',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 4,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderWidth: 3,
+    borderColor: 'rgba(175,201,230,0.35)',
   },
   avatarEditIcon: {
     position: 'absolute',
@@ -461,53 +628,63 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#fff',
+    backgroundColor: '#EAF2FF',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
     elevation: 5,
   },
   userName: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#fff',
+    color: '#F4F8FF',
     marginBottom: 5,
   },
   userEmail: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.8)',
+    fontSize: 15,
+    color: 'rgba(220,235,250,0.68)',
   },
   settingsContainer: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#0F1D2F',
     borderRadius: 16,
     marginHorizontal: 20,
     marginBottom: 20,
-    padding: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.16)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 3,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#fff',
-    marginBottom: 20,
+    color: '#EAF2FF',
+    marginBottom: 14,
   },
   settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 15,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: 'rgba(175,201,230,0.08)',
   },
   settingIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: 'rgba(66,106,154,0.22)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 15,
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.16)',
   },
   settingContent: {
     flex: 1,
@@ -515,27 +692,27 @@ const styles = StyleSheet.create({
   settingLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
-    marginBottom: 2,
+    color: '#F2F7FD',
+    marginBottom: 3,
   },
   settingValue: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(220,235,250,0.62)',
   },
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,68,68,0.2)',
+    backgroundColor: 'rgba(183,69,82,0.12)',
     borderRadius: 12,
     paddingVertical: 15,
     marginHorizontal: 20,
     marginBottom: 100,
     borderWidth: 1,
-    borderColor: 'rgba(255,68,68,0.3)',
+    borderColor: 'rgba(233,157,165,0.22)',
   },
   signOutText: {
-    color: '#ff4444',
+    color: '#E99DA5',
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 10,
@@ -546,50 +723,150 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: '#fff',
+    color: '#DCEBFA',
     fontSize: 16,
     marginTop: 10,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(2,8,18,0.72)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '70%',
+    backgroundColor: '#0D1B2A',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '82%',
     paddingTop: 20,
+    paddingBottom: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.18)',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  modalHeaderText: {
+    flex: 1,
+    paddingRight: 15,
   },
   modalTitle: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '700',
-    color: '#2a5298',
-    textAlign: 'center',
-    marginBottom: 20,
+    color: '#F4F8FF',
+    marginBottom: 4,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: 'rgba(220,235,250,0.55)',
+  },
+  modalCloseButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.1)',
   },
   modalList: {
-    maxHeight: 300,
+    maxHeight: 420,
+    paddingHorizontal: 20,
   },
   modalItem: {
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 68,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    backgroundColor: '#16263B',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.12)',
+  },
+  modalItemSelected: {
+    backgroundColor: 'rgba(66,106,154,0.25)',
+    borderColor: 'rgba(121,165,218,0.5)',
+    shadowColor: '#426A9A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  modalItemBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 13,
+    backgroundColor: '#0F1D2F',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.12)',
+  },
+  modalItemBadgeSelected: {
+    backgroundColor: '#426A9A',
+    borderColor: 'rgba(220,235,250,0.28)',
+  },
+  levelBadge: {
+    width: 50,
+  },
+  modalItemBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#AFC9E6',
+  },
+  modalItemBadgeTextSelected: {
+    color: '#F4F8FF',
+  },
+  levelBadgeText: {
+    fontSize: 14,
+  },
+  modalItemContent: {
+    flex: 1,
+    justifyContent: 'center',
   },
   modalItemText: {
     fontSize: 16,
-    color: '#333',
+    fontWeight: '600',
+    color: '#E5EEF8',
+    marginBottom: 3,
+  },
+  modalItemTextSelected: {
+    color: '#F7FAFE',
+  },
+  modalItemHint: {
+    fontSize: 12,
+    color: 'rgba(220,235,250,0.45)',
+  },
+  modalSelectedIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(66,106,154,0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.18)',
   },
   modalCancelButton: {
+    marginHorizontal: 20,
+    marginTop: 4,
     paddingVertical: 15,
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.1)',
   },
   modalCancelButtonText: {
-    color: '#666',
+    color: '#BFD2E6',
     fontSize: 16,
     fontWeight: '600',
   },
@@ -599,20 +876,166 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(2,8,18,0.72)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   uploadingContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 15,
+    backgroundColor: '#16263B',
+    borderRadius: 16,
     padding: 30,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.2)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 5,
   },
   uploadingText: {
-    color: '#2a5298',
+    color: '#DCEBFA',
     fontSize: 16,
     fontWeight: '600',
     marginTop: 15,
+  },
+
+  // --- НОВЫЕ СТИЛИ ПРОФИЛЯ ---
+  profileAvatarWrapper: {
+    position: 'relative',
+    marginBottom: 18,
+  },
+  profileAvatarRing: {
+    width: width * 0.29,
+    height: width * 0.29,
+    borderRadius: (width * 0.29) / 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 3,
+    shadowColor: '#426A9A',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  profileAvatarInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: (width * 0.29) / 2,
+    backgroundColor: '#0D1B2A',
+    padding: 3,
+  },
+  profileAvatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: (width * 0.29) / 2,
+  },
+  profileAvatarPlaceholder: {
+    flex: 1,
+    borderRadius: (width * 0.29) / 2,
+    backgroundColor: '#16263B',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  profileOnlineDot: {
+    position: 'absolute',
+    right: 7,
+    bottom: 7,
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: '#7FCF9A',
+    borderWidth: 2,
+    borderColor: '#10243A',
+  },
+  profileAvatarEdit: {
+    position: 'absolute',
+    right: -2,
+    bottom: -1,
+    width: 35,
+    height: 35,
+    borderRadius: 12,
+    padding: 2,
+    backgroundColor: 'rgba(175,201,230,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.16)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 5,
+  },
+  profileAvatarEditGradient: {
+    flex: 1,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  profileIdentityCard: {
+    width: '100%',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  profileNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileName: {
+    fontSize: 25,
+    fontWeight: '800',
+    color: '#F4F8FF',
+    textAlign: 'center',
+    letterSpacing: 0.1,
+  },
+  profileVerifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(66,106,154,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.16)',
+  },
+  profileVerifiedText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#AFC9E6',
+    marginLeft: 4,
+    letterSpacing: 0.6,
+  },
+  profileUsername: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(220,235,250,0.48)',
+    marginTop: 4,
+  },
+  profileEmailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: 'rgba(15,29,47,0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.1)',
+    maxWidth: '92%',
+  },
+  profileEmailIcon: {
+    width: 23,
+    height: 23,
+    borderRadius: 7,
+    backgroundColor: 'rgba(66,106,154,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 7,
+  },
+  profileEmail: {
+    fontSize: 13,
+    color: 'rgba(220,235,250,0.66)',
+    flexShrink: 1,
   },
 });
