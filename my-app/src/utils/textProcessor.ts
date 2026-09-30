@@ -37,7 +37,7 @@ export function processTextToStructuredChunks(
       if (sentence.trim()) {
         structuredData.push({
           type: "chunk",
-          content: sentence.trim(),
+          content: sentence.replace(/[^\S\r\n]+/g, " ").trim(),
           originalIndex: elementCounter++,
         });
       }

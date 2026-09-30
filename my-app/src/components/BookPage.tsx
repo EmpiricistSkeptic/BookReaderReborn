@@ -1,3 +1,4 @@
+
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView, TextStyle } from 'react-native';
 import TextChunk from './TextChunk';
@@ -27,18 +28,32 @@ export interface ChunkTranslationState {
 
 export interface BookPageProps {
   pageContent: StructuredItem[];
-  onWordPress: (word: string, chunk: StructuredItem, wordIndexInChunk: number) => void;
+
+  onWordPress: (
+    word: string,
+    chunkIndex: number,
+    wordIndexInChunk: number
+  ) => void;
+
   theme: ThemeConfig;
   fontSize: number;
   lineHeight: number;
   onChunkTranslate: (chunk: StructuredItem) => void;
   chunkTranslations: Record<number, ChunkTranslationState>;
-  onSpeak: (text: string, identifier: string | number, languageCode: string) => void;
+  onSpeak: (
+    text: string,
+    identifier: string | number,
+    languageCode: string
+  ) => void;
   speakingIdentifier: string | number | null;
   bookLanguage: string;
+
+  knownWords: Set<string>;
 }
 
-const ParagraphBreak: React.FC = () => <View style={styles.paragraphBreak} />;
+const ParagraphBreak: React.FC = () => (
+  <View style={styles.paragraphBreak} />
+);
 
 const BookPage: React.FC<BookPageProps> = ({
   pageContent,
@@ -51,12 +66,16 @@ const BookPage: React.FC<BookPageProps> = ({
   onSpeak,
   speakingIdentifier,
   bookLanguage,
+  knownWords,
 }) => {
-  const textStyle: TextStyle = useMemo(() => ({
-    color: theme.text,
-    fontSize: fontSize,
-    lineHeight: lineHeight,
-  }), [theme.text, fontSize, lineHeight]);
+  const textStyle: TextStyle = useMemo(
+    () => ({
+      color: theme.text,
+      fontSize: fontSize,
+      lineHeight: lineHeight,
+    }),
+    [theme.text, fontSize, lineHeight]
+  );
 
   return (
     <ScrollView
@@ -69,28 +88,31 @@ const BookPage: React.FC<BookPageProps> = ({
           return (
             <TextChunk
               key={`chunk-${item.originalIndex}`}
-
-              // Основные пропсы
               content={item.content}
               onWordPress={onWordPress}
               style={textStyle}
               chunkIndex={item.originalIndex}
-
-              // Пропсы для перевода
               theme={theme}
               onTranslateRequest={() => onChunkTranslate(item)}
-              translationState={chunkTranslations[item.originalIndex]}
-
-              // TTS: Пробрасываем пропсы для озвучивания в TextChunk
+              translationState={
+                chunkTranslations[item.originalIndex]
+              }
               onSpeak={onSpeak}
               speakingIdentifier={speakingIdentifier}
               bookLanguage={bookLanguage}
+              knownWords={knownWords}
             />
           );
         }
+
         if (item.type === 'paragraph_break') {
-          return <ParagraphBreak key={`break-${item.originalIndex}`} />;
+          return (
+            <ParagraphBreak
+              key={`break-${item.originalIndex}`}
+            />
+          );
         }
+
         return null;
       })}
     </ScrollView>
@@ -113,3 +135,4 @@ const styles = StyleSheet.create({
 });
 
 export default React.memo(BookPage);
+
