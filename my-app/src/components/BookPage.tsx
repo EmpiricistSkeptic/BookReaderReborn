@@ -1,9 +1,7 @@
-
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView, TextStyle } from 'react-native';
 import TextChunk from './TextChunk';
 
-// --- ИНТЕРФЕЙСЫ ---
 export interface StructuredItem {
   type: 'chunk' | 'paragraph_break' | string;
   originalIndex: number;
@@ -28,32 +26,19 @@ export interface ChunkTranslationState {
 
 export interface BookPageProps {
   pageContent: StructuredItem[];
-
-  onWordPress: (
-    word: string,
-    chunkIndex: number,
-    wordIndexInChunk: number
-  ) => void;
-
+  onWordPress: (word: string, chunkIndex: number, wordIndex: number) => void;
   theme: ThemeConfig;
   fontSize: number;
   lineHeight: number;
   onChunkTranslate: (chunk: StructuredItem) => void;
   chunkTranslations: Record<number, ChunkTranslationState>;
-  onSpeak: (
-    text: string,
-    identifier: string | number,
-    languageCode: string
-  ) => void;
+  onSpeak: (text: string, identifier: string | number, languageCode: string) => void;
   speakingIdentifier: string | number | null;
   bookLanguage: string;
-
   knownWords: Set<string>;
 }
 
-const ParagraphBreak: React.FC = () => (
-  <View style={styles.paragraphBreak} />
-);
+const ParagraphBreak: React.FC = () => <View style={styles.paragraphBreak} />;
 
 const BookPage: React.FC<BookPageProps> = ({
   pageContent,
@@ -71,8 +56,8 @@ const BookPage: React.FC<BookPageProps> = ({
   const textStyle: TextStyle = useMemo(
     () => ({
       color: theme.text,
-      fontSize: fontSize,
-      lineHeight: lineHeight,
+      fontSize,
+      lineHeight,
     }),
     [theme.text, fontSize, lineHeight]
   );
@@ -94,9 +79,7 @@ const BookPage: React.FC<BookPageProps> = ({
               chunkIndex={item.originalIndex}
               theme={theme}
               onTranslateRequest={() => onChunkTranslate(item)}
-              translationState={
-                chunkTranslations[item.originalIndex]
-              }
+              translationState={chunkTranslations[item.originalIndex]}
               onSpeak={onSpeak}
               speakingIdentifier={speakingIdentifier}
               bookLanguage={bookLanguage}
@@ -106,11 +89,7 @@ const BookPage: React.FC<BookPageProps> = ({
         }
 
         if (item.type === 'paragraph_break') {
-          return (
-            <ParagraphBreak
-              key={`break-${item.originalIndex}`}
-            />
-          );
+          return <ParagraphBreak key={`break-${item.originalIndex}`} />;
         }
 
         return null;
@@ -120,9 +99,7 @@ const BookPage: React.FC<BookPageProps> = ({
 };
 
 const styles = StyleSheet.create({
-  pageContainer: {
-    flex: 1,
-  },
+  pageContainer: { flex: 1 },
   contentContainer: {
     paddingHorizontal: 20,
     paddingTop: 35,
@@ -135,4 +112,3 @@ const styles = StyleSheet.create({
 });
 
 export default React.memo(BookPage);
-

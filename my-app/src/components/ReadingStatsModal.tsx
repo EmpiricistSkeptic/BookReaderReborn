@@ -48,14 +48,14 @@ const StatCard: React.FC<StatCardProps> = ({
         <Ionicons
           name={icon}
           size={17}
-          color="#fff"
+          color="#F4F8FF"
         />
       </View>
 
       <Ionicons
         name="stats-chart-outline"
         size={15}
-        color="rgba(255,255,255,0.35)"
+        color="rgba(220,235,250,0.28)"
       />
     </View>
 
@@ -126,7 +126,11 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
           {/* ================================================= */}
 
           <LinearGradient
-            colors={['#1e3c72', '#2a5298']}
+            colors={[
+              '#26466A',
+              '#19324F',
+              '#10243A',
+            ]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.hero}
@@ -134,12 +138,19 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
             <View style={styles.heroGlowOne} />
             <View style={styles.heroGlowTwo} />
 
-            <View style={styles.heroIcon}>
-              <Ionicons
-                name="book-outline"
-                size={25}
-                color="#fff"
-              />
+            <View style={styles.heroIconOuter}>
+              <LinearGradient
+                colors={['#587FB2', '#355F8F']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroIcon}
+              >
+                <Ionicons
+                  name="book-outline"
+                  size={24}
+                  color="#F4F8FF"
+                />
+              </LinearGradient>
             </View>
 
             <View style={styles.heroTextBlock}>
@@ -165,7 +176,7 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
               <Ionicons
                 name="close"
                 size={20}
-                color="#fff"
+                color="#DCEBFA"
               />
             </TouchableOpacity>
           </LinearGradient>
@@ -200,8 +211,8 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
                 )}
                 label="Reading time"
                 colors={[
-                  '#4e7ac7',
-                  '#385a94',
+                  '#527BAE',
+                  '#355F8F',
                 ]}
               />
 
@@ -212,8 +223,8 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
                 )}
                 label="Words translated"
                 colors={[
-                  '#426fbd',
-                  '#304f87',
+                  '#486F9D',
+                  '#304F7C',
                 ]}
               />
             </View>
@@ -252,8 +263,8 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
                 )}
                 label="Total reading time"
                 colors={[
-                  '#697b8c',
-                  '#4f6172',
+                  '#405A73',
+                  '#293E54',
                 ]}
               />
 
@@ -264,8 +275,8 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
                 )}
                 label="Total translations"
                 colors={[
-                  '#788999',
-                  '#5d6e7f',
+                  '#4B6278',
+                  '#32475B',
                 ]}
               />
             </View>
@@ -278,7 +289,7 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
                   <Ionicons
                     name="sparkles-outline"
                     size={17}
-                    color="#2a5298"
+                    color="#AFC9E6"
                   />
                 </View>
 
@@ -326,7 +337,7 @@ const ReadingStatsModal: React.FC<ReadingStatsModalProps> = ({
               <Ionicons
                 name="information-circle-outline"
                 size={15}
-                color="#9aa4ad"
+                color="#71869B"
               />
 
               <Text style={styles.footerText}>
@@ -349,6 +360,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 18,
+    backgroundColor: 'rgba(2,8,18,0.3)',
   },
 
   modalShell: {
@@ -356,14 +368,16 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: '#f7f8fa',
+    backgroundColor: '#0D1B2A',
+    borderWidth: 1,
+    borderColor: 'rgba(121,165,218,0.18)',
 
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 14,
     },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.35,
     shadowRadius: 24,
     elevation: 18,
   },
@@ -387,7 +401,7 @@ const styles = StyleSheet.create({
     width: 130,
     height: 130,
     borderRadius: 65,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(175,201,230,0.06)',
     right: -30,
     top: -60,
   },
@@ -397,20 +411,27 @@ const styles = StyleSheet.create({
     width: 90,
     height: 90,
     borderRadius: 45,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(121,165,218,0.06)',
     left: -35,
     bottom: -50,
   },
 
-  heroIcon: {
-    width: 48,
-    height: 48,
+  heroIconOuter: {
+    width: 50,
+    height: 50,
     borderRadius: 16,
-    backgroundColor:
-      'rgba(255,255,255,0.16)',
+    padding: 2,
+    backgroundColor: 'rgba(175,201,230,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.14)',
+    marginRight: 13,
+  },
+
+  heroIcon: {
+    flex: 1,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 13,
   },
 
   heroTextBlock: {
@@ -420,24 +441,25 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#fff',
+    color: '#F4F8FF',
     letterSpacing: 0.2,
   },
 
   heroSubtitle: {
     marginTop: 4,
     fontSize: 12,
-    color: 'rgba(255,255,255,0.72)',
+    color: 'rgba(220,235,250,0.66)',
   },
 
   closeButtonHero: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 35,
+    height: 35,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor:
-      'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(175,201,230,0.12)',
   },
 
   // ========================================================
@@ -447,6 +469,7 @@ const styles = StyleSheet.create({
   content: {
     padding: 18,
     paddingTop: 20,
+    backgroundColor: '#0D1B2A',
   },
 
   sectionHeader: {
@@ -463,25 +486,25 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#26384a',
+    color: '#EAF2FF',
     letterSpacing: 0.1,
   },
 
   sectionSubtitle: {
     marginTop: 2,
     fontSize: 11,
-    color: '#98a2ac',
+    color: 'rgba(220,235,250,0.46)',
   },
 
   sectionDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#4e7ac7',
+    backgroundColor: '#6F96C0',
   },
 
   sectionDotDark: {
-    backgroundColor: '#677988',
+    backgroundColor: '#53697D',
   },
 
   row: {
@@ -500,13 +523,15 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     padding: 14,
     justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.1)',
 
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 5,
     },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.16,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -522,16 +547,19 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 11,
     backgroundColor:
-      'rgba(255,255,255,0.18)',
+      'rgba(220,235,250,0.12)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor:
+      'rgba(220,235,250,0.1)',
   },
 
   statValue: {
     marginTop: 10,
     fontSize: 23,
     fontWeight: '800',
-    color: '#fff',
+    color: '#F4F8FF',
     letterSpacing: -0.3,
   },
 
@@ -540,7 +568,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     color:
-      'rgba(255,255,255,0.78)',
+      'rgba(220,235,250,0.72)',
     fontWeight: '500',
   },
 
@@ -549,19 +577,19 @@ const styles = StyleSheet.create({
   // ========================================================
 
   insightBox: {
-    backgroundColor: '#fff',
+    backgroundColor: '#0F1D2F',
     borderRadius: 17,
     padding: 15,
     borderWidth: 1,
     borderColor:
-      'rgba(42,82,152,0.08)',
+      'rgba(121,165,218,0.14)',
 
-    shadowColor: '#1e3c72',
+    shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 4,
     },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.12,
     shadowRadius: 9,
     elevation: 2,
   },
@@ -576,28 +604,31 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 11,
     backgroundColor:
-      'rgba(42,82,152,0.08)',
+      'rgba(66,106,154,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
+    borderWidth: 1,
+    borderColor:
+      'rgba(121,165,218,0.12)',
   },
 
   insightTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#2c3e50',
+    color: '#EAF2FF',
   },
 
   insightSubtitle: {
     fontSize: 10,
-    color: '#9aa4ad',
+    color: 'rgba(220,235,250,0.42)',
     marginTop: 2,
   },
 
   insightDivider: {
     height: 1,
     backgroundColor:
-      'rgba(0,0,0,0.06)',
+      'rgba(175,201,230,0.08)',
     marginVertical: 13,
   },
 
@@ -610,14 +641,14 @@ const styles = StyleSheet.create({
   insightValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#2a5298',
+    color: '#AFC9E6',
     textAlign: 'center',
   },
 
   insightLabel: {
     marginTop: 3,
     fontSize: 10,
-    color: '#8e99a3',
+    color: 'rgba(220,235,250,0.43)',
     textAlign: 'center',
   },
 
@@ -625,7 +656,7 @@ const styles = StyleSheet.create({
     width: 1,
     height: 32,
     backgroundColor:
-      'rgba(0,0,0,0.07)',
+      'rgba(175,201,230,0.1)',
   },
 
   // ========================================================
@@ -644,6 +675,6 @@ const styles = StyleSheet.create({
     marginLeft: 7,
     fontSize: 10,
     lineHeight: 14,
-    color: '#9aa4ad',
+    color: 'rgba(220,235,250,0.42)',
   },
 });
