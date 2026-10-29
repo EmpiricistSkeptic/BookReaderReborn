@@ -389,7 +389,7 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
             <Text style={styles.logoIcon}>📖</Text> 
           </LinearGradient> 
           <View style={styles.headerTextBlock}> 
-            <Text style={styles.title}>Booklingo</Text> 
+            <Text style={styles.title}>BookLingo</Text> 
           </View> 
           <Text style={styles.subtitle}>Hello, {user?.username || 'reader'}!</Text> 
           <LinearGradient 

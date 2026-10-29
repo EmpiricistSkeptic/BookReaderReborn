@@ -14,17 +14,25 @@ type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type UnauthorizedHandler = () => void;
 
 let onUnauthorized: UnauthorizedHandler | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
-export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+export function setUnauthorizedHandler(
+  handler: UnauthorizedHandler | null
+): void {
   onUnauthorized = handler;
 }
 
-async function requestNewAccessToken(): Promise<string | null> {
+async function performTokenRefresh(): Promise<string | null> {
+  console.log("[AUTH] Starting token refresh...");
+
   const refreshToken = await AsyncStorage.getItem("refreshToken");
 
   if (!refreshToken) {
+    console.log("[AUTH] Refresh token not found in AsyncStorage");
     return null;
   }
+
+  console.log("[AUTH] Refresh token found, sending refresh request...");
 
   try {
     const response = await fetch(`${BASE_URL}/auth/refresh/`, {
@@ -37,21 +45,59 @@ async function requestNewAccessToken(): Promise<string | null> {
       }),
     });
 
+    console.log("[AUTH] Refresh HTTP status:", response.status);
+
     if (!response.ok) {
+      console.log("[AUTH] Refresh request failed");
       return null;
     }
 
     const data = await response.json();
 
-    if (!data.access) {
+    console.log(
+      "[AUTH] Refresh response:",
+      "access:",
+      !!data.access,
+      "refresh:",
+      !!data.refresh
+    );
+
+    if (!data.access || !data.refresh) {
+      console.log(
+        "[AUTH] Refresh response is missing access or refresh token"
+      );
       return null;
     }
 
-    await AsyncStorage.setItem("accessToken", data.access);
+    await AsyncStorage.multiSet([
+      ["accessToken", data.access],
+      ["refreshToken", data.refresh],
+    ]);
+
+    console.log("[AUTH] New access + refresh tokens saved");
 
     return data.access;
-  } catch {
+  } catch (error) {
+    console.error("[AUTH] Refresh network/error:", error);
     return null;
+  }
+}
+
+async function requestNewAccessToken(): Promise<string | null> {
+  // Если refresh уже выполняется — не запускаем второй.
+  if (refreshPromise) {
+    console.log("[AUTH] Refresh already in progress, waiting...");
+    return refreshPromise;
+  }
+
+  // Первый запрос становится владельцем refresh.
+  refreshPromise = performTokenRefresh();
+
+  try {
+    return await refreshPromise;
+  } finally {
+    // После завершения можно будет делать следующий refresh.
+    refreshPromise = null;
   }
 }
 
@@ -64,8 +110,18 @@ export async function apiRequest<T>(
 ): Promise<T | null> {
   let token = await AsyncStorage.getItem("accessToken");
 
+  console.log(
+    `[API] ${method} ${endpoint}`,
+    "hasAccessToken:",
+    !!token,
+    "retry:",
+    retry
+  );
+
   const headers: HeadersInit = {
-    ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...(body instanceof FormData
+      ? {}
+      : { "Content-Type": "application/json" }),
     ...(token
       ? {
           Authorization: `Bearer ${token}`,
@@ -92,27 +148,57 @@ export async function apiRequest<T>(
   try {
     response = await fetch(`${BASE_URL}${endpoint}`, config);
   } catch (error) {
-    console.error("Network error:", error);
+    console.error("[API] Network error:", error);
     throw new Error("Network error. Please check your internet connection.");
   }
+
+  console.log(`[API] ${method} ${endpoint} → ${response.status}`);
 
   // ============================================
   // ACCESS TOKEN EXPIRED
   // ============================================
-  if (response.status === 401 && retry && endpoint !== "/auth/refresh/") {
+  if (
+    response.status === 401 &&
+    retry &&
+    endpoint !== "/auth/refresh/"
+  ) {
+    console.log("[AUTH] Access token rejected (401)");
+    console.log("[AUTH] Access expired, attempting refresh...");
+
     const newAccessToken = await requestNewAccessToken();
 
     if (newAccessToken) {
+      console.log(
+        "[AUTH] Token refresh successful, retrying original request:",
+        endpoint
+      );
+
       // Access token успешно обновлён — повторяем исходный запрос
       // один раз (retry = false, чтобы не уйти в бесконечный цикл).
-      return apiRequest<T>(endpoint, method, body, extraHeaders, false);
+      return apiRequest<T>(
+        endpoint,
+        method,
+        body,
+        extraHeaders,
+        false
+      );
     }
 
-    // Refresh token тоже недействителен — сессия действительно
-    // закончилась. Чистим хранилище...
-    await AsyncStorage.multiRemove(["user", "accessToken", "refreshToken"]);
+    console.log("[AUTH] Refresh failed — session expired");
+    console.log("[AUTH] Clearing user session...");
 
-    // ...и уведомляем AuthContext, чтобы isAuthenticated стал false
+    // Refresh token тоже недействителен — сессия действительно
+    // закончилась. Чистим хранилище.
+    await AsyncStorage.multiRemove([
+      "user",
+      "accessToken",
+      "refreshToken",
+    ]);
+
+    console.log("[AUTH] AsyncStorage session data cleared");
+    console.log("[AUTH] Calling unauthorized handler");
+
+    // Уведомляем AuthContext, чтобы isAuthenticated стал false
     // и навигатор сам переключился на экран логина.
     onUnauthorized?.();
 
@@ -122,18 +208,31 @@ export async function apiRequest<T>(
   const responseText = await response.text();
 
   if (!response.ok) {
+    console.log(
+      `[API] Request failed: ${method} ${endpoint} → ${response.status}`
+    );
+
     try {
       const errorData = JSON.parse(responseText);
 
-      throw new Error(errorData.error ?? errorData.detail ?? JSON.stringify(errorData));
+      throw new Error(
+        errorData.error ??
+          errorData.detail ??
+          JSON.stringify(errorData)
+      );
     } catch {
-      throw new Error(responseText || `Server error (${response.status})`);
+      throw new Error(
+        responseText || `Server error (${response.status})`
+      );
     }
   }
 
   if (!responseText) {
+    console.log(`[API] ${method} ${endpoint} → empty response`);
     return null;
   }
+
+  console.log(`[API] ${method} ${endpoint} → success`);
 
   return JSON.parse(responseText) as T;
 }

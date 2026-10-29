@@ -1,4 +1,5 @@
 import { apiRequest } from "./apiService";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const AUTH_ENDPOINT = "/auth/";
 
@@ -54,14 +55,31 @@ export async function loginUser(
   };
 }
 
+interface TokenPair {
+  access: string;
+  refresh: string;
+}
+
 export async function refreshTokenService(
   refresh: string
-): Promise<string> {
-  const data = await apiRequest<{ access: string }>(
+): Promise<TokenPair> {
+  const data = await apiRequest<TokenPair>(
     `${AUTH_ENDPOINT}refresh/`,
     "POST",
     { refresh }
   );
 
-  return data?.access ?? "";
+  if (!data?.access || !data?.refresh) {
+    throw new Error("Invalid refresh response");
+  }
+
+  await AsyncStorage.multiSet([
+    ["accessToken", data.access],
+    ["refreshToken", data.refresh],
+  ]);
+
+  return {
+    access: data.access,
+    refresh: data.refresh,
+  };
 }

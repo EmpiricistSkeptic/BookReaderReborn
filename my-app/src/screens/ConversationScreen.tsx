@@ -17,7 +17,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   LayoutAnimation,
-  UIManager,
   Animated,
   Alert,
   ListRenderItemInfo,
@@ -37,13 +36,6 @@ import {
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
-
-if (
-  Platform.OS === 'android' &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 // --- ТИПЫ И ИНТЕРФЕЙСЫ ---
 

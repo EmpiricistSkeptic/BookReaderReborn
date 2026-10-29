@@ -217,6 +217,21 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       try {
         const data = (await apiRequest(`/books/${bookId}/chapter_content/?chapter=${order}`)) as ChapterResponse;
         const processedContent = processTextToStructuredChunks(data.chapter.content) as StructuredItem[];
+        console.log(
+          '=== PUNCTUATION IN PROCESSED CONTENT ===',
+          processedContent
+            .filter(
+              (item) =>
+                item.type === 'chunk' &&
+                !!item.content &&
+                /^[.!?]+$/.test(item.content.trim())
+            )
+            .map((item) => ({
+              originalIndex: item.originalIndex,
+              type: item.type,
+              content: item.content,
+            }))
+        );
 
         setStructuredContent(processedContent);
         setChapterData(data);
