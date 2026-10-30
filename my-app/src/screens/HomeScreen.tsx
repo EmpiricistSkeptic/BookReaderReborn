@@ -1,3 +1,4 @@
+
 import React, { useContext, useRef, useEffect, useState, useCallback } from 'react';
 import { 
   View, 
@@ -15,7 +16,8 @@ import {
   TouchableOpacity, 
   ListRenderItemInfo, 
 } from 'react-native'; 
-import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler'; 
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'; 
 import type { RouteProp } from '@react-navigation/native'; 
 import { useFocusEffect } from '@react-navigation/native'; 
@@ -112,6 +114,133 @@ const InfoTag: React.FC<InfoTagProps> = ({ icon, text }) => {
     </View> 
   ); 
 }; 
+
+// ============================================================
+// КОМПОНЕНТ ПРОГРЕССА ЗАГРУЗКИ
+// ============================================================
+
+interface UploadProgressOverlayProps {
+  progress: number;
+  fileName: string;
+  bottomOffset: number;
+}
+
+const UploadProgressOverlay: React.FC<UploadProgressOverlayProps> = ({ progress, fileName, bottomOffset }) => {
+  const animatedProgress = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(12)).current;
+
+  useEffect(() => {
+    const progressAnimation = Animated.timing(animatedProgress, {
+      toValue: progress,
+      duration: 250,
+      useNativeDriver: false,
+    });
+
+    progressAnimation.start();
+
+    return () => progressAnimation.stop();
+  }, [progress, animatedProgress]);
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        friction: 8,
+        tension: 65,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, translateY]);
+
+  const progressWidth = animatedProgress.interpolate({
+    inputRange: [0, 100],
+    outputRange: ['0%', '100%'],
+  });
+
+  const isCompleted = progress >= 100;
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.uploadingOverlay, { bottom: bottomOffset }]}
+    >
+      <Animated.View
+        style={[
+          styles.uploadProgressCard,
+          isCompleted && styles.uploadProgressCardCompleted,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        <LinearGradient
+          colors={isCompleted ? ['#193C3C', '#102D36'] : ['#1B3554', '#10243A']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.uploadProgressContent}
+        >
+          <View style={styles.uploadProgressHeader}>
+            <View style={[styles.uploadProgressIcon, isCompleted && styles.uploadProgressIconCompleted]}>
+              <Ionicons
+                name={isCompleted ? 'checkmark' : 'cloud-upload-outline'}
+                size={20}
+                color={isCompleted ? '#75E5A2' : '#A9CCFF'}
+              />
+            </View>
+
+            <View style={styles.uploadProgressInfo}>
+              <Text style={styles.uploadProgressTitle}>
+                {isCompleted ? 'Book added successfully' : 'Uploading book'}
+              </Text>
+
+              <Text style={styles.uploadProgressFile} numberOfLines={1} ellipsizeMode="middle">
+                {fileName}
+              </Text>
+            </View>
+
+            <Text style={[styles.uploadProgressPercent, isCompleted && styles.uploadProgressPercentCompleted]}>
+              {progress}%
+            </Text>
+          </View>
+
+          <View style={styles.uploadProgressTrack}>
+            <Animated.View style={[styles.uploadProgressFill, { width: progressWidth }]}>
+              <LinearGradient
+                colors={isCompleted ? ['#55D98A', '#8AF0B0'] : ['#5B9BEB', '#91C5FF']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.uploadProgressGradient}
+              />
+            </Animated.View>
+          </View>
+
+          <View style={styles.uploadProgressFooter}>
+            <Text style={[styles.uploadProgressStatus, isCompleted && styles.uploadProgressStatusCompleted]}>
+              {isCompleted
+                ? 'The book is now in your library'
+                : progress >= 99
+                  ? 'Processing on server...'
+                  : 'Uploading to your library...'}
+            </Text>
+
+            {isCompleted ? (
+              <Ionicons name="checkmark-circle" size={17} color="#75E5A2" />
+            ) : (
+              <ActivityIndicator size="small" color="#8EBBEE" />
+            )}
+          </View>
+        </LinearGradient>
+      </Animated.View>
+    </View>
+  );
+};
  
 interface BookItemProps { 
   item: Book; 
@@ -121,11 +250,11 @@ interface BookItemProps {
   onDelete: (id: Book['id']) => void; 
 } 
  
-const BookItem: React.FC<BookItemProps> = ({ item, index, onPress, onContinue, onDelete }) => { 
+const BookItem: React.FC<BookItemProps> = ({ item, index, onPress, onContinue, onDelete }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current; 
   const slideAnim = useRef(new Animated.Value(30)).current; 
   const scaleAnim = useRef(new Animated.Value(1)).current; 
-  const rowRef = useRef<Swipeable>(null); 
+  const rowRef = useRef<any>(null); 
  
   const progressPercentage = item.user_progress?.progress_percentage || 0; 
   const isCompleted = progressPercentage >= 100; 
@@ -248,14 +377,16 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
   const [books, setBooks] = useState<Book[]>([]); 
   const [loading, setLoading] = useState<boolean>(true); 
   const [uploading, setUploading] = useState<boolean>(false); 
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadFileName, setUploadFileName] = useState<string>('');
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false); 
   const insets = useSafeAreaInsets(); 
  
   const fetchBooks = useCallback(async () => { 
     try { 
       setLoading(true); 
-      const data = await apiRequest('/books/', 'GET') as BooksResponse; 
-      setBooks(data.results && Array.isArray(data.results) ? data.results : []); 
+      const data = await apiRequest<BooksResponse>('/books/', 'GET'); 
+      setBooks(data?.results && Array.isArray(data.results) ? data.results : []); 
     } catch (error: any) { 
       Alert.alert('Error', error?.message || 'Failed to load book list'); 
     } finally { 
@@ -313,20 +444,38 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
           ); 
           return; 
       } 
-      setUploading(true); 
+
+      setUploadFileName(file.name);
+      setUploadProgress(0);
+      setUploading(true);
+
       const formData = new FormData(); 
       formData.append('file', { 
         uri: file.uri, 
         name: file.name, 
         type: file.mimeType || 'application/octet-stream', 
       } as any); 
-      const response = (await apiRequest('/books/upload/', 'POST', formData)) as { message?: string }; 
-      Alert.alert('Success!', response.message || 'Book uploaded successfully'); 
-      await fetchBooks(); 
+
+      await apiRequest<{ message?: string }>(
+        '/books/upload/',
+        'POST',
+        formData,
+        {},
+        true,
+        (progress) => setUploadProgress(progress)
+      );
+
+      await fetchBooks();
+
+      // Показываем завершённое состояние перед закрытием панели.
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
     } catch (error: any) { 
       Alert.alert('Loading error', error?.message || 'An error occurred.'); 
     } finally { 
-      setUploading(false); 
+      setUploading(false);
+      setUploadProgress(0);
+      setUploadFileName('');
     } 
   }; 
  
@@ -430,12 +579,14 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
             </View> 
           </BlurView> 
         </Modal> 
-        {uploading && ( 
-          <View style={styles.uploadingOverlay}> 
-            <ActivityIndicator size="large" color="#fff" /> 
-            <Text style={styles.uploadingText}>Loading book...</Text> 
-          </View> 
-        )} 
+
+        {uploading && (
+          <UploadProgressOverlay
+            progress={uploadProgress}
+            fileName={uploadFileName}
+            bottomOffset={TABBAR_HEIGHT + insets.bottom + 24}
+          />
+        )}
       </LinearGradient> 
     </GestureHandlerRootView> 
   ); 
@@ -554,8 +705,24 @@ const styles = StyleSheet.create({
   modalButtonText: { color: '#fff', fontSize: 16, fontWeight: '600', marginLeft: 10 }, 
   modalCancelButton: { paddingVertical: 15 }, 
   modalCancelButtonText: { color: 'rgba(214,225,239,0.68)', fontSize: 16 }, 
-  uploadingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(3, 10, 20, 0.82)', justifyContent: 'center', alignItems: 'center' }, 
-  uploadingText: { color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 15 }, 
+  uploadingOverlay: { position: 'absolute', left: 0, right: 0, alignItems: 'center', backgroundColor: 'transparent', zIndex: 20, elevation: 20 },
+  uploadProgressCard: { width: '90%', maxWidth: 350, borderRadius: 17, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(145, 184, 231, 0.25)', shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 9 },
+  uploadProgressCardCompleted: { borderColor: 'rgba(117, 229, 162, 0.38)' },
+  uploadProgressContent: { paddingHorizontal: 16, paddingVertical: 15 },
+  uploadProgressHeader: { flexDirection: 'row', alignItems: 'center' },
+  uploadProgressIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(111, 168, 255, 0.12)', borderWidth: 1, borderColor: 'rgba(145, 197, 255, 0.16)', justifyContent: 'center', alignItems: 'center', marginRight: 11 },
+  uploadProgressIconCompleted: { backgroundColor: 'rgba(85, 217, 138, 0.12)', borderColor: 'rgba(85, 217, 138, 0.25)' },
+  uploadProgressInfo: { flex: 1, justifyContent: 'center', marginRight: 8 },
+  uploadProgressTitle: { color: '#F2F6FC', fontSize: 13.5, fontWeight: '700', letterSpacing: 0.15 },
+  uploadProgressFile: { color: 'rgba(207, 222, 242, 0.62)', fontSize: 10.5, marginTop: 4 },
+  uploadProgressPercent: { color: '#C5DEFF', fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  uploadProgressPercentCompleted: { color: '#75E5A2' },
+  uploadProgressTrack: { height: 6, backgroundColor: 'rgba(255,255,255,0.085)', borderRadius: 5, overflow: 'hidden', marginTop: 15 },
+  uploadProgressFill: { height: '100%', borderRadius: 5, overflow: 'hidden' },
+  uploadProgressGradient: { flex: 1, borderRadius: 5 },
+  uploadProgressFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 11 },
+  uploadProgressStatus: { color: 'rgba(205, 221, 242, 0.62)', fontSize: 10.5, flex: 1 },
+  uploadProgressStatusCompleted: { color: 'rgba(159, 229, 185, 0.9)' },
   tabBar: { position: 'absolute', bottom: 12, left: 12, right: 12, backgroundColor: 'rgba(8, 20, 38, 0.96)', borderTopWidth: 1, borderTopColor: 'rgba(151, 186, 229, 0.10)', elevation: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.2, shadowRadius: 8 }, 
   tabIconContainer: { width: BUTTON_SIZE, height: BUTTON_SIZE, borderRadius: BUTTON_SIZE / 2, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', alignSelf: 'center' }, 
   tabIconContainerActive: { backgroundColor: 'rgba(125,166,218,0.14)', borderWidth: 1, borderColor: 'rgba(173,205,243,0.10)' }, 

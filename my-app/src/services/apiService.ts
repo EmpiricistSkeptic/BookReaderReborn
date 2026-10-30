@@ -1,16 +1,14 @@
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BASE_URL } from "../constants/api";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type UploadProgressCallback = (progress: number) => void;
 
 // ============================================================
 // UNAUTHORIZED HANDLER
 // ============================================================
-// AuthContext регистрирует здесь колбэк при монтировании.
-// Когда refresh token тоже оказывается недействителен,
-// apiRequest не просто чистит AsyncStorage — он ещё и
-// уведомляет AuthContext, чтобы React-состояние (isAuthenticated)
-// обновилось и навигатор сам переключился на экран логина.
+
 type UnauthorizedHandler = () => void;
 
 let onUnauthorized: UnauthorizedHandler | null = null;
@@ -84,29 +82,96 @@ async function performTokenRefresh(): Promise<string | null> {
 }
 
 async function requestNewAccessToken(): Promise<string | null> {
-  // Если refresh уже выполняется — не запускаем второй.
   if (refreshPromise) {
     console.log("[AUTH] Refresh already in progress, waiting...");
     return refreshPromise;
   }
 
-  // Первый запрос становится владельцем refresh.
   refreshPromise = performTokenRefresh();
 
   try {
     return await refreshPromise;
   } finally {
-    // После завершения можно будет делать следующий refresh.
     refreshPromise = null;
   }
 }
+
+// ============================================================
+// XHR UPLOAD WITH REAL PROGRESS
+// ============================================================
+
+interface UploadResponse {
+  status: number;
+  text: string;
+}
+
+function sendUploadRequest(
+  endpoint: string,
+  method: HttpMethod,
+  headers: HeadersInit,
+  body: FormData,
+  onUploadProgress: UploadProgressCallback
+): Promise<UploadResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+
+    xhr.open(method, `${BASE_URL}${endpoint}`);
+
+    Object.entries(headers as Record<string, string>).forEach(
+      ([key, value]) => {
+        xhr.setRequestHeader(key, value);
+      }
+    );
+
+    xhr.upload.onprogress = (event: ProgressEvent) => {
+      if (!event.lengthComputable || event.total <= 0) {
+        return;
+      }
+
+      const progress = Math.round(
+        (event.loaded / event.total) * 100
+      );
+
+      // Оставляем 100% до фактического успешного ответа сервера.
+      onUploadProgress(Math.min(progress, 99));
+    };
+
+    xhr.onload = () => {
+      resolve({
+        status: xhr.status,
+        text: xhr.responseText || "",
+      });
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new Error("Network error. Please check your internet connection.")
+      );
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error("Request timed out."));
+    };
+
+    xhr.onabort = () => {
+      reject(new Error("Upload was cancelled."));
+    };
+
+    xhr.send(body);
+  });
+}
+
+// ============================================================
+// MAIN API REQUEST
+// ============================================================
 
 export async function apiRequest<T>(
   endpoint: string,
   method: HttpMethod = "GET",
   body?: object | FormData,
   extraHeaders: HeadersInit = {},
-  retry = true
+  retry = true,
+  onUploadProgress?: UploadProgressCallback
 ): Promise<T | null> {
   let token = await AsyncStorage.getItem("accessToken");
 
@@ -130,35 +195,65 @@ export async function apiRequest<T>(
     ...extraHeaders,
   };
 
-  const config: RequestInit = {
-    method,
-    headers,
-  };
-
-  if (body) {
-    if (body instanceof FormData) {
-      config.body = body;
-    } else {
-      config.body = JSON.stringify(body);
-    }
-  }
-
-  let response: Response;
+  let responseStatus: number;
+  let responseText: string;
 
   try {
-    response = await fetch(`${BASE_URL}${endpoint}`, config);
+    // Для FormData с callback используем XHR,
+    // чтобы получать реальный прогресс отправки файла.
+    if (body instanceof FormData && onUploadProgress) {
+      const uploadResponse = await sendUploadRequest(
+        endpoint,
+        method,
+        headers,
+        body,
+        onUploadProgress
+      );
+
+      responseStatus = uploadResponse.status;
+      responseText = uploadResponse.text;
+    } else {
+      // Все остальные запросы продолжают использовать fetch.
+      const config: RequestInit = {
+        method,
+        headers,
+      };
+
+      if (body) {
+        if (body instanceof FormData) {
+          config.body = body;
+        } else {
+          config.body = JSON.stringify(body);
+        }
+      }
+
+      const response = await fetch(`${BASE_URL}${endpoint}`, config);
+
+      responseStatus = response.status;
+      responseText = await response.text();
+    }
   } catch (error) {
     console.error("[API] Network error:", error);
-    throw new Error("Network error. Please check your internet connection.");
+
+    throw new Error(
+      error instanceof Error &&
+        error.message === "Upload was cancelled."
+        ? error.message
+        : error instanceof Error &&
+          error.message === "Request timed out."
+          ? error.message
+          : "Network error. Please check your internet connection."
+    );
   }
 
-  console.log(`[API] ${method} ${endpoint} → ${response.status}`);
+  console.log(`[API] ${method} ${endpoint} → ${responseStatus}`);
 
   // ============================================
   // ACCESS TOKEN EXPIRED
   // ============================================
+
   if (
-    response.status === 401 &&
+    responseStatus === 401 &&
     retry &&
     endpoint !== "/auth/refresh/"
   ) {
@@ -173,22 +268,22 @@ export async function apiRequest<T>(
         endpoint
       );
 
-      // Access token успешно обновлён — повторяем исходный запрос
-      // один раз (retry = false, чтобы не уйти в бесконечный цикл).
+      // При повторной загрузке начинаем отсчёт заново.
+      onUploadProgress?.(0);
+
       return apiRequest<T>(
         endpoint,
         method,
         body,
         extraHeaders,
-        false
+        false,
+        onUploadProgress
       );
     }
 
     console.log("[AUTH] Refresh failed — session expired");
     console.log("[AUTH] Clearing user session...");
 
-    // Refresh token тоже недействителен — сессия действительно
-    // закончилась. Чистим хранилище.
     await AsyncStorage.multiRemove([
       "user",
       "accessToken",
@@ -198,33 +293,40 @@ export async function apiRequest<T>(
     console.log("[AUTH] AsyncStorage session data cleared");
     console.log("[AUTH] Calling unauthorized handler");
 
-    // Уведомляем AuthContext, чтобы isAuthenticated стал false
-    // и навигатор сам переключился на экран логина.
     onUnauthorized?.();
 
     throw new Error("SESSION_EXPIRED");
   }
 
-  const responseText = await response.text();
+  // ============================================
+  // ERROR HANDLING
+  // ============================================
 
-  if (!response.ok) {
+  if (responseStatus < 200 || responseStatus >= 300) {
     console.log(
-      `[API] Request failed: ${method} ${endpoint} → ${response.status}`
+      `[API] Request failed: ${method} ${endpoint} → ${responseStatus}`
     );
+
+    let errorMessage =
+      responseText || `Server error (${responseStatus})`;
 
     try {
       const errorData = JSON.parse(responseText);
 
-      throw new Error(
+      errorMessage =
         errorData.error ??
-          errorData.detail ??
-          JSON.stringify(errorData)
-      );
+        errorData.detail ??
+        JSON.stringify(errorData);
     } catch {
-      throw new Error(
-        responseText || `Server error (${response.status})`
-      );
+      // Ответ сервера не является JSON.
     }
+
+    throw new Error(errorMessage);
+  }
+
+  // Сервер подтвердил успешное завершение загрузки.
+  if (body instanceof FormData && onUploadProgress) {
+    onUploadProgress(100);
   }
 
   if (!responseText) {
