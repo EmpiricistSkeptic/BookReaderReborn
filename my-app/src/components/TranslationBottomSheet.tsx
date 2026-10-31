@@ -172,6 +172,14 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
       `word-${translationResult?.original_text}`,
       bookLanguage
     );
+  
+  const analyzedWord = originalText.trim();
+  const baseForm = wordAnalysis?.lemma?.trim();
+
+  const hasDistinctBaseForm =
+    !!analyzedWord &&
+    !!baseForm &&
+    analyzedWord.toLowerCase() !== baseForm.toLowerCase();
 
   return (
     <BottomSheet
@@ -413,20 +421,38 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
             ) : wordAnalysis ? (
               <>
                 <View style={[styles.card, cardStyle]}>
+                  {analyzedWord ? (
+                    <Text style={[styles.formLabel, { color: theme.disabled }]}>
+                      ANALYZED FORM
+                    </Text>
+                  ) : null}
+
                   <Text
                     style={[
                       styles.analysisWord,
-                      wordAnalysis.lemma.length > 20 && { fontSize: 20 },
+                      (analyzedWord || wordAnalysis.lemma).length > 20 && { fontSize: 20 },
                       { color: theme.tint },
                     ]}
                   >
-                    {wordAnalysis.lemma}
+                    {analyzedWord || wordAnalysis.lemma}
                   </Text>
 
                   {wordAnalysis.ipa ? (
                     <Text style={[styles.ipaText, { color: theme.disabled }]}>
                       {wordAnalysis.ipa}
                     </Text>
+                  ) : null}
+
+                  {hasDistinctBaseForm ? (
+                    <View style={styles.baseFormContainer}>
+                      <Text style={[styles.formLabel, { color: theme.disabled }]}>
+                        BASE FORM
+                      </Text>
+
+                      <Text style={[styles.baseFormWord, { color: theme.tint }]}>
+                        {wordAnalysis.lemma}
+                      </Text>
+                    </View>
                   ) : null}
 
                   {wordAnalysis.part_of_speech ? (
@@ -801,6 +827,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 40,
     fontSize: 15,
+  },
+    formLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+  baseFormContainer: {
+    width: '100%',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.08)',
+    marginTop: 16,
+    paddingTop: 12,
+  },
+  baseFormWord: {
+    fontSize: 21,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });
 

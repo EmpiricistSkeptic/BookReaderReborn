@@ -800,6 +800,13 @@ const WordCard: React.FC<WordCardProps> = React.memo(
     }, [fadeAnim, slideAnim]);
 
     const analysis = item.word_analysis;
+    const analyzedWord = item.original_text.trim();
+    const baseForm = analysis?.lemma?.trim() ?? "";
+
+    const hasDistinctBaseForm =
+      !!analyzedWord &&
+      !!baseForm &&
+      analyzedWord.toLowerCase() !== baseForm.toLowerCase();
 
     const sourceName = getLanguageName(item.source_language, item.source_language_name);
     const targetName = getLanguageName(item.target_language, item.target_language_name);
@@ -924,9 +931,22 @@ const WordCard: React.FC<WordCardProps> = React.memo(
               <View style={styles.analysisContainer}>
                 {/* WORD HEADER */}
                 <View style={styles.analysisHeader}>
-                  <Text style={styles.analysisLemma}>{analysis.lemma}</Text>
+                  <Text style={styles.analysisFormLabel}>ANALYZED FORM</Text>
 
-                  {analysis.ipa ? <Text style={styles.analysisIpa}>{analysis.ipa}</Text> : null}
+                  <Text style={styles.analysisLemma}>
+                    {analyzedWord || analysis.lemma}
+                  </Text>
+
+                  {analysis.ipa ? (
+                    <Text style={styles.analysisIpa}>{analysis.ipa}</Text>
+                  ) : null}
+
+                  {hasDistinctBaseForm && (
+                    <View style={styles.analysisBaseFormContainer}>
+                      <Text style={styles.analysisFormLabel}>BASE FORM</Text>
+                      <Text style={styles.analysisBaseForm}>{baseForm}</Text>
+                    </View>
+                  )}
 
                   {analysis.part_of_speech ? (
                     <View style={styles.posBadge}>
@@ -1426,6 +1446,25 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(155,189,228,0.08)",
   },
   analysisHeader: { alignItems: "flex-start", paddingBottom: 14 },
+    analysisFormLabel: {
+    color: "rgba(194,214,232,0.45)",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
+    marginBottom: 5,
+  },
+  analysisBaseFormContainer: {
+    width: "100%",
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(155,189,228,0.08)",
+  },
+  analysisBaseForm: {
+    color: "#F4F8FF",
+    fontSize: 20,
+    fontWeight: "700",
+  },
   analysisLemma: { color: "#F4F8FF", fontSize: 24, fontWeight: "800", letterSpacing: 0.15 },
   analysisIpa: { marginTop: 5, color: "rgba(210,225,240,0.60)", fontSize: 15 },
   posBadge: {
