@@ -18,7 +18,6 @@ import {
   Platform,
   LayoutAnimation,
   Animated,
-  Alert,
   ListRenderItemInfo,
 } from 'react-native';
 
@@ -33,6 +32,8 @@ import {
   sendMessage,
   PaginatedMessagesResponse,
 } from '../services/conversationService';
+
+import { useAppAlert } from '../components/AppAlert';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -416,7 +417,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(
               styles.userMessageBubble,
             ]}
           >
-            <Text style={styles.userMessageText}>
+            <Text style={styles.userMessageText} selectable>
               {message.content}
             </Text>
           </LinearGradient>
@@ -427,7 +428,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(
               styles.aiMessageBubble,
             ]}
           >
-            <Text style={styles.aiMessageText}>
+            <Text style={styles.aiMessageText} selectable>
               {message.content}
             </Text>
           </View>
@@ -449,6 +450,7 @@ export default function ConversationScreen({
 
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  const { showAppAlert, appAlert } = useAppAlert();
 
   /*
    * ВАЖНО:
@@ -545,14 +547,15 @@ export default function ConversationScreen({
         error
       );
 
-      Alert.alert(
-        'Error',
-        'Failed to load conversation.'
-      );
+      showAppAlert({
+        title: 'Error',
+        message: 'Failed to load conversation.',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
-  }, [conversationId, navigation]);
+  }, [conversationId, navigation, showAppAlert]);
 
   useEffect(() => {
     loadInitialData();
@@ -841,10 +844,11 @@ export default function ConversationScreen({
         error
       );
 
-      Alert.alert(
-        'Error',
-        'Failed to send message.'
-      );
+      showAppAlert({
+        title: 'Error',
+        message: 'Failed to send message.',
+        type: 'error',
+      });
 
       setInput(userMessageContent);
 
@@ -897,6 +901,7 @@ export default function ConversationScreen({
           size="large"
           color="#AFC9E6"
         />
+        {appAlert}
       </LinearGradient>
     );
   }
@@ -1041,6 +1046,8 @@ export default function ConversationScreen({
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      {appAlert}
     </LinearGradient>
   );
 }

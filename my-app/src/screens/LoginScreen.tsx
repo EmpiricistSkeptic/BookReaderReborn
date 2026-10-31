@@ -10,12 +10,11 @@ import {
   Animated,
   Dimensions,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../contexts/AuthContext';
-
+import { useAppAlert } from '../components/AppAlert';
 
 import { RootStackParamList } from '../navigation/types';
 
@@ -25,6 +24,7 @@ const { width } = Dimensions.get('window');
 
 export default function LoginScreen({ navigation }: Props) {
   const { signIn } = useAuth();
+  const { showAppAlert, appAlert } = useAppAlert();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,7 +42,11 @@ export default function LoginScreen({ navigation }: Props) {
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Missing information', 'Please enter your email and password.');
+      showAppAlert({
+        title: 'Missing information',
+        message: 'Please enter your email and password.',
+        type: 'warning',
+      });
       return;
     }
 
@@ -54,10 +58,11 @@ export default function LoginScreen({ navigation }: Props) {
         password,
       });
     } catch (error) {
-      Alert.alert(
-        'Login failed',
-        error instanceof Error ? error.message : 'Unknown error.'
-      );
+      showAppAlert({
+        title: 'Login failed',
+        message: error instanceof Error ? error.message : 'Unknown error.',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -146,6 +151,8 @@ export default function LoginScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {appAlert}
     </LinearGradient>
   );
 }

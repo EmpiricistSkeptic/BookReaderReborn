@@ -7,8 +7,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-  Animated,
-  Alert,
   Modal,
   ScrollView,
   ListRenderItemInfo,
@@ -16,7 +14,8 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -24,8 +23,9 @@ import {
   createConversation,
   deleteConversation,
   Conversation,
-  PaginatedConversationsResponse,
 } from '../services/conversationService';
+
+import { useAppAlert } from '../components/AppAlert';
 
 // --- ЭТАП 1. ТИПЫ И ENUM ---
 export enum ConversationMode {
@@ -111,21 +111,10 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(({ item, onPress,
     return item.messages_count ? `${item.messages_count} messages` : 'No messages yet';
   };
 
-  const renderRightActions = (
-    _progress: Animated.AnimatedInterpolation<number>,
-    dragX: Animated.AnimatedInterpolation<number>
-  ) => {
-    const trans = dragX.interpolate({
-      inputRange: [-80, 0],
-      outputRange: [0, 80],
-      extrapolate: 'clamp',
-    });
-
+  const renderRightActions = () => {
     return (
       <TouchableOpacity onPress={onDelete} style={styles.deleteButton} activeOpacity={0.8}>
-        <Animated.View style={{ transform: [{ translateX: trans }] }}>
-          <Ionicons name="trash-outline" size={24} color="#F4D9DC" />
-        </Animated.View>
+        <Ionicons name="trash-outline" size={24} color="#F4D9DC" />
       </TouchableOpacity>
     );
   };
@@ -172,6 +161,7 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(({ item, onPress,
 // --- ГЛАВНЫЙ ЭКРАН AIAssistantScreen ---
 export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps) {
   const insets = useSafeAreaInsets();
+  const { showAppAlert, appAlert } = useAppAlert();
 
   // Состояния
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -213,7 +203,11 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
       }
     } catch (error) {
       console.error('Error loading dialogs:', error);
-      Alert.alert('Error', 'Failed to load dialogues.');
+      showAppAlert({
+        title: 'Error',
+        message: 'Failed to load dialogues.',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -251,35 +245,49 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
       navigation.navigate('Conversation', { conversationId: newConversation.id });
     } catch (error) {
       console.error('Error creating dialog:', error);
-      Alert.alert('Error', 'Failed to create conversation in this mode.');
+      showAppAlert({
+        title: 'Error',
+        message: 'Failed to create conversation in this mode.',
+        type: 'error',
+      });
     } finally {
       setIsCreating(false);
     }
   };
 
   const handleDelete = (conversationId: number | string) => {
-    Alert.alert('Delete dialogue?', 'This action cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteConversation(conversationId);
-            setConversations((prev) => prev.filter((c) => c.id !== conversationId));
-          } catch (error) {
-            console.error('Error deleting dialog:', error);
-            Alert.alert('Error', 'Failed to delete dialog. Try again.');
-          }
+    showAppAlert({
+      title: 'Delete dialogue?',
+      message: 'This action cannot be undone.',
+      type: 'warning',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteConversation(conversationId);
+              setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+            } catch (error) {
+              console.error('Error deleting dialog:', error);
+              showAppAlert({
+                title: 'Error',
+                message: 'Failed to delete dialog. Try again.',
+                type: 'error',
+              });
+            }
+          },
         },
-      },
-    ]);
+      ],
+    });
   };
 
   if (loading && conversations.length === 0) {
     return (
       <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.centered}>
         <ActivityIndicator size="large" color="#AFC9E6" />
+        {appAlert}
       </LinearGradient>
     );
   }
@@ -464,6 +472,8 @@ export default function AIAssistantScreen({ navigation }: AIAssistantScreenProps
             </View>
           </View>
         </Modal>
+
+        {appAlert}
       </LinearGradient>
     </GestureHandlerRootView>
   );
@@ -828,4 +838,3 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(121,165,218,0.1)',
   },
 });
-

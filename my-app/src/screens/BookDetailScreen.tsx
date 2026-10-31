@@ -1,11 +1,12 @@
 // src/screens/BookDetailScreen.tsx
 
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../services/apiService';
+import { useAppAlert } from '../components/AppAlert';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -40,6 +41,7 @@ type BookDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'BookDet
 
 const BookDetailScreen: React.FC<BookDetailScreenProps> = ({ route, navigation }) => {
   const { bookId } = route.params;
+  const { showAppAlert, appAlert } = useAppAlert();
 
   const [bookDetail, setBookDetail] = useState<BookDetail | null>(null);
   // loading == true только до первой загрузки. При повторном фокусе лоадер не показываем:
@@ -54,11 +56,15 @@ const BookDetailScreen: React.FC<BookDetailScreenProps> = ({ route, navigation }
       setError(null);
     } catch (e: any) {
       setError(e?.message || 'Failed to load book data');
-      Alert.alert('Error', e?.message || 'Failed to load book data');
+      showAppAlert({
+        title: 'Error',
+        message: e?.message || 'Failed to load book data',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
-  }, [bookId]);
+  }, [bookId, showAppAlert]);
 
   // Срабатывает при первом открытии И при каждом возврате на экран (например, из Reader),
   // поэтому подсветка последней прочитанной главы и кнопка Continue всегда актуальны.
@@ -106,6 +112,7 @@ const BookDetailScreen: React.FC<BookDetailScreenProps> = ({ route, navigation }
       <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#DCEBFA" />
         <Text style={styles.loadingText}>Loading book...</Text>
+        {appAlert}
       </LinearGradient>
     );
   }
@@ -120,6 +127,7 @@ const BookDetailScreen: React.FC<BookDetailScreenProps> = ({ route, navigation }
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.8}>
           <Text style={styles.backButtonText}>Return</Text>
         </TouchableOpacity>
+        {appAlert}
       </LinearGradient>
     );
   }
@@ -195,6 +203,8 @@ const BookDetailScreen: React.FC<BookDetailScreenProps> = ({ route, navigation }
           })}
         </View>
       </ScrollView>
+
+      {appAlert}
     </LinearGradient>
   );
 };

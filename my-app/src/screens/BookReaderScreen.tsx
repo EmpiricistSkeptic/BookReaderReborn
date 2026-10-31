@@ -5,7 +5,6 @@ import {
   StyleSheet,
   FlatList,
   ActivityIndicator,
-  Alert,
   TouchableOpacity,
   Animated,
   StatusBar,
@@ -35,6 +34,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../contexts/AuthContext';
 
 import { useSelection } from '../contexts/SelectionContext';
+import { useAppAlert } from '../components/AppAlert';
 
 // --- Константы ---
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -83,6 +83,7 @@ interface ReadingPositionSnapshot {
 
 const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }) => {
   const { user } = useAuth();
+  const { showAppAlert, appAlert } = useAppAlert();
   const { bookId, initialChapterOrder, initialLastReadPage = 1 } = route.params;
   const { phraseSelection, clearPhraseSelection, wordTapHandledRef } = useSelection();
   const { stats: readingStats, recordWordClick } = useReadingStats(bookId);
@@ -239,12 +240,16 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         setCurrentPage(1);
         setIsPaginating(true);
       } catch (e) {
-        Alert.alert('Error', `Failed to load chapter ${order}.`);
+        showAppAlert({
+          title: 'Error',
+          message: `Failed to load chapter ${order}.`,
+          type: 'error',
+        });
       } finally {
         setLoading(false);
       }
     },
-    [bookId, clearPhraseSelection]
+    [bookId, clearPhraseSelection, showAppAlert]
   );
 
   useEffect(() => {
@@ -485,11 +490,15 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         onError: (error) => {
           console.error('Speech synthesis error:', error);
           setSpeakingIdentifier(null);
-          Alert.alert('Error', 'The text could not be reproduced.');
+          showAppAlert({
+            title: 'Error',
+            message: 'The text could not be reproduced.',
+            type: 'error',
+          });
         },
       });
     },
-    [speakingIdentifier]
+    [speakingIdentifier, showAppAlert]
   );
 
   // Обычный перевод одного слова. Логика выделения фразы живёт в TextChunk.
@@ -905,6 +914,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         onClose={() => setStatsModalVisible(false)}
         stats={readingStats}
       />
+      {appAlert}
     </GestureHandlerRootView>
   );
 };

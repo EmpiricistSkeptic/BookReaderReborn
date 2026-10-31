@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
   ActivityIndicator,
   Image,
   Modal,
@@ -17,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { AuthContext } from '../contexts/AuthContext';
 import { apiRequest } from '../services/apiService';
+import { useAppAlert } from '../components/AppAlert';
 
 const { width } = Dimensions.get('window');
 
@@ -81,6 +81,7 @@ const LEVEL_OPTIONS: SelectOption[] = [
 
 export default function ProfileScreen() {
   const { user, signOut } = useContext(AuthContext) as AuthContextType;
+  const { showAppAlert, appAlert } = useAppAlert();
 
   // Динамический URL для профиля пользователя
   const profileUrl = user?.id ? `/profile/${user.id}/` : '';
@@ -111,7 +112,11 @@ export default function ProfileScreen() {
       setProfile(profileData);
     } catch (error) {
       console.error('Error loading profile:', error);
-      Alert.alert('Error', 'Failed to load profile');
+      showAppAlert({
+        title: 'Error',
+        message: 'Failed to load profile',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -146,10 +151,18 @@ export default function ProfileScreen() {
       }
       console.log(updatedProfile);  
       setProfile(updatedProfile);
-      Alert.alert('Success', 'Profile updated');
+      showAppAlert({
+        title: 'Success',
+        message: 'Profile updated',
+        type: 'success',
+      });
     } catch (error) {
       console.error('Error updating profile:', error);
-      Alert.alert('Error', 'Failed to update profile');
+      showAppAlert({
+        title: 'Error',
+        message: 'Failed to update profile',
+        type: 'error',
+      });
     } finally {
       setUpdating(false);
     }
@@ -158,7 +171,11 @@ export default function ProfileScreen() {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Error', 'Permission is required to access the gallery');
+      showAppAlert({
+        title: 'Permission required',
+        message: 'Permission is required to access the gallery',
+        type: 'warning',
+      });
       return;
     }
 
@@ -196,10 +213,15 @@ export default function ProfileScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', onPress: signOut, style: 'destructive' },
-    ]);
+    showAppAlert({
+      title: 'Logout',
+      message: 'Are you sure you want to logout?',
+      type: 'warning',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Logout', onPress: signOut, style: 'destructive' },
+      ],
+    });
   };
 
   if (loading) {
@@ -209,6 +231,7 @@ export default function ProfileScreen() {
           <ActivityIndicator size="large" color="#AFC9E6" />
           <Text style={styles.loadingText}>Loading profile...</Text>
         </View>
+        {appAlert}
       </LinearGradient>
     );
   }
@@ -573,6 +596,8 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {appAlert}
 
       {/* Loading Overlay */}
       {updating && (

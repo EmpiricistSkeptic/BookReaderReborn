@@ -10,12 +10,12 @@ import {
   Animated,
   Dimensions,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { useAuth } from '../contexts/AuthContext';
+import { useAppAlert } from '../components/AppAlert';
 import { RootStackParamList } from "../navigation/types";
 
 const { width } = Dimensions.get("window");
@@ -35,6 +35,7 @@ export default function RegisterScreen({
   navigation,
 }: Props) {
   const { signUp } = useAuth();
+  const { showAppAlert, appAlert } = useAppAlert();
 
   const [formData, setFormData] = useState<RegisterForm>({
     email: "",
@@ -68,10 +69,11 @@ export default function RegisterScreen({
     const { email, username, password } = formData;
 
     if (!email || !username || !password) {
-      Alert.alert(
-        "Missing information",
-        "Please fill in all fields."
-      );
+      showAppAlert({
+        title: "Missing information",
+        message: "Please fill in all fields.",
+        type: "warning",
+      });
       return;
     }
 
@@ -84,12 +86,13 @@ export default function RegisterScreen({
         password,
       });
     } catch (error) {
-      Alert.alert(
-        "Registration failed",
-        error instanceof Error
+      showAppAlert({
+        title: "Registration failed",
+        message: error instanceof Error
           ? error.message
-          : "Unknown error."
-      );
+          : "Unknown error.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -226,6 +229,9 @@ export default function RegisterScreen({
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {appAlert}
+
     </LinearGradient>
   );
 }

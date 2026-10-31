@@ -1,4 +1,3 @@
-
 import React, { useContext, useRef, useEffect, useState, useCallback } from 'react';
 import { 
   View, 
@@ -8,7 +7,6 @@ import {
   Dimensions, 
   FlatList, 
   Image, 
-  Alert, 
   Modal, 
   ActivityIndicator, 
   RefreshControl, 
@@ -28,25 +26,26 @@ import { BlurView } from 'expo-blur';
 import { AuthContext } from '../contexts/AuthContext'; 
 import { apiRequest } from '../services/apiService'; 
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; 
- 
+
 import { useAuth } from '../contexts/AuthContext'; 
- 
+import { useAppAlert } from '../components/AppAlert'; 
+
 // Импорты ваших экранов 
 import AIAssistantScreen from './AIAssistantScreen'; 
 import DictionaryScreen from './DictionaryScreen'; 
 import ProfileScreen from './ProfileScreen'; 
- 
+
 const { width } = Dimensions.get('window'); 
- 
- 
+
+
 type IoniconName = keyof typeof Ionicons.glyphMap; 
- 
+
 interface UserProgress { 
   progress_percentage?: number; 
   last_read_chapter_order?: number; 
   last_read_page?: number; 
 } 
- 
+
 interface Book { 
   id: number | string; 
   title: string; 
@@ -57,18 +56,18 @@ interface Book {
   book_format?: string; 
   user_progress?: UserProgress | null; 
 } 
- 
+
 interface BooksResponse { 
   results?: Book[]; 
   [key: string]: unknown; 
 } 
- 
+
 interface AuthUser { 
   username?: string; 
   [key: string]: unknown; 
 } 
- 
- 
+
+
 // Экраны, на которые LibraryScreen делает navigate(), принадлежат родительскому 
 // Stack Navigator (не этому Tab Navigator). Перегрузки описывают точные параметры 
 // для каждого экрана: в Detail нужен только bookId, в Reader — номер главы и страница. 
@@ -83,28 +82,28 @@ interface LibraryNavigation {
     } 
   ): void; 
 } 
- 
+
 type TabParamList = { 
   Library: undefined; 
   AIAssistant: undefined; 
   Dictionary: undefined; 
   Profile: undefined; 
 }; 
- 
+
 const Tab = createBottomTabNavigator<TabParamList>(); 
- 
+
 const TABBAR_HEIGHT = 48; 
 const BUTTON_SIZE = 56; 
- 
+
 // ============================================================ 
 // КОМПОНЕНТЫ ДЛЯ ЭКРАНА БИБЛИОТЕКИ 
 // ============================================================ 
- 
+
 interface InfoTagProps { 
   icon: IoniconName; 
   text?: string | null; 
 } 
- 
+
 const InfoTag: React.FC<InfoTagProps> = ({ icon, text }) => { 
   if (!text || text.trim() === '') return null; 
   return ( 
@@ -241,52 +240,49 @@ const UploadProgressOverlay: React.FC<UploadProgressOverlayProps> = ({ progress,
     </View>
   );
 };
- 
+
 interface BookItemProps { 
   item: Book; 
   index: number; 
   onPress: (item: Book) => void; // тап по карточке -> экран глав (BookDetail) 
   onContinue: (item: Book) => void; // кнопка ▶ -> читалка (BookReader) 
-  onDelete: (id: Book['id']) => void; 
+  onRequestDelete: (item: Book) => void; 
 } 
- 
-const BookItem: React.FC<BookItemProps> = ({ item, index, onPress, onContinue, onDelete }) => {
+
+const BookItem: React.FC<BookItemProps> = ({ item, index, onPress, onContinue, onRequestDelete }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current; 
   const slideAnim = useRef(new Animated.Value(30)).current; 
   const scaleAnim = useRef(new Animated.Value(1)).current; 
   const rowRef = useRef<any>(null); 
- 
+
   const progressPercentage = item.user_progress?.progress_percentage || 0; 
   const isCompleted = progressPercentage >= 100; 
   const isNew = !item.user_progress; 
- 
+
   useEffect(() => { 
     Animated.parallel([ 
       Animated.timing(fadeAnim, { toValue: 1, duration: 400, delay: index * 100, useNativeDriver: true }), 
       Animated.timing(slideAnim, { toValue: 0, duration: 400, delay: index * 100, useNativeDriver: true }), 
     ]).start(); 
   }, [fadeAnim, slideAnim, index]); 
- 
+
   const confirmDelete = () => { 
     rowRef.current?.close(); 
-    Alert.alert('Deletion confirmation', `Are you sure you want to delete the book: "${item.title}"?`, [ 
-      { text: 'Cancel', style: 'cancel' }, 
-      { text: 'Delete', style: 'destructive', onPress: () => onDelete(item.id) }, 
-    ]); 
+    onRequestDelete(item); 
   }; 
- 
+
   const handlePressIn = () => Animated.spring(scaleAnim, { toValue: 0.97, useNativeDriver: true }).start(); 
   const handlePressOut = () => 
     Animated.spring(scaleAnim, { toValue: 1, friction: 5, tension: 40, useNativeDriver: true }).start(); 
- 
+
   const renderRightActions = () => ( 
     <TouchableOpacity onPress={confirmDelete} style={styles.deleteAction}> 
       <Ionicons name="trash-outline" size={24} color="#fff" /> 
     </TouchableOpacity> 
   ); 
- 
+
   const firstGenre = item.genres?.split(',')[0].trim(); 
- 
+
   return ( 
     <Animated.View 
       style={[ 
@@ -361,19 +357,20 @@ const BookItem: React.FC<BookItemProps> = ({ item, index, onPress, onContinue, o
     </Animated.View> 
   ); 
 }; 
- 
+
 // ============================================================ 
 // LibraryScreen (бывший HomeContent) 
 // ============================================================ 
- 
+
 interface LibraryScreenProps { 
   // navigation типизирован свободно, т.к. 'BookReader'/'BookDetail' 
   // принадлежат родительскому Stack Navigator, которого нет в этом файле. 
   navigation: LibraryNavigation; 
 } 
- 
+
 function LibraryScreen({ navigation }: LibraryScreenProps) { 
   const { user } = useAuth(); 
+  const { showAppAlert, appAlert } = useAppAlert(); 
   const [books, setBooks] = useState<Book[]>([]); 
   const [loading, setLoading] = useState<boolean>(true); 
   const [uploading, setUploading] = useState<boolean>(false); 
@@ -381,25 +378,29 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
   const [uploadFileName, setUploadFileName] = useState<string>('');
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false); 
   const insets = useSafeAreaInsets(); 
- 
+
   const fetchBooks = useCallback(async () => { 
     try { 
       setLoading(true); 
       const data = await apiRequest<BooksResponse>('/books/', 'GET'); 
       setBooks(data?.results && Array.isArray(data.results) ? data.results : []); 
     } catch (error: any) { 
-      Alert.alert('Error', error?.message || 'Failed to load book list'); 
+      showAppAlert({ 
+        title: 'Error', 
+        message: error?.message || 'Failed to load book list', 
+        type: 'error', 
+      }); 
     } finally { 
       setLoading(false); 
     } 
-  }, []); 
- 
+  }, [showAppAlert]); 
+
   useFocusEffect( 
     useCallback(() => { 
       fetchBooks(); 
     }, [fetchBooks]) 
   ); 
- 
+
   // Тап по карточке -> всегда экран глав. 
   const handleOpenDetails = useCallback( 
     (book: Book) => { 
@@ -407,7 +408,7 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
     }, 
     [navigation] 
   ); 
- 
+
   // Кнопка ▶ -> читалка на сохранённой позиции (для новой книги: глава 1, страница 1). 
   const handleContinue = useCallback( 
     (book: Book) => { 
@@ -419,7 +420,7 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
     }, 
     [navigation] 
   ); 
- 
+
   const handleUploadBook = async () => { 
     setShowUploadModal(false); 
     try { 
@@ -430,18 +431,19 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
       if (result.canceled || !result.assets) return; 
       const file = result.assets[0]; 
       const allowedExtensions = [".fb2", ".epub", ".zip"]; 
- 
+
       const fileName = file.name.toLowerCase(); 
- 
+
       const isSupported = allowedExtensions.some(ext => 
           fileName.endsWith(ext) 
       ); 
- 
+
       if (!isSupported) { 
-          Alert.alert( 
-              "Unsupported file", 
-              "Supported formats: FB2, EPUB, ZIP." 
-          ); 
+          showAppAlert({ 
+            title: 'Unsupported file', 
+            message: 'Supported formats: FB2, EPUB, ZIP.', 
+            type: 'warning', 
+          }); 
           return; 
       } 
 
@@ -471,23 +473,43 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
       await new Promise(resolve => setTimeout(resolve, 1500));
 
     } catch (error: any) { 
-      Alert.alert('Loading error', error?.message || 'An error occurred.'); 
+      showAppAlert({ 
+        title: 'Loading error', 
+        message: error?.message || 'An error occurred.', 
+        type: 'error', 
+      }); 
     } finally { 
       setUploading(false);
       setUploadProgress(0);
       setUploadFileName('');
     } 
   }; 
- 
+
   const handleDeleteBook = async (bookId: Book['id']) => { 
     try { 
       await apiRequest(`/books/${bookId}/`, 'DELETE'); 
       setBooks((prevBooks) => prevBooks.filter((book) => book.id !== bookId)); 
     } catch (error: any) { 
-      Alert.alert('Deletion error', error?.message || 'Failed to delete book.'); 
+      showAppAlert({ 
+        title: 'Deletion error', 
+        message: error?.message || 'Failed to delete book.', 
+        type: 'error', 
+      }); 
     } 
   }; 
- 
+
+  const handleRequestDelete = (book: Book) => { 
+    showAppAlert({ 
+      title: 'Deletion confirmation', 
+      message: `Are you sure you want to delete the book: "${book.title}"?`, 
+      type: 'warning', 
+      buttons: [ 
+        { text: 'Cancel', style: 'cancel' }, 
+        { text: 'Delete', style: 'destructive', onPress: () => handleDeleteBook(book.id) }, 
+      ], 
+    }); 
+  }; 
+
   const renderListContent = () => { 
     if (loading && books.length === 0) { 
       return ( 
@@ -519,7 +541,7 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
             index={index} 
             onPress={handleOpenDetails} 
             onContinue={handleContinue} 
-            onDelete={handleDeleteBook} 
+            onRequestDelete={handleRequestDelete} 
           /> 
         )} 
         keyExtractor={(item) => item.id.toString()} 
@@ -529,7 +551,7 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
       /> 
     ); 
   }; 
- 
+
   return ( 
     <GestureHandlerRootView style={{ flex: 1 }}> 
       <LinearGradient colors={['#071426', '#0D1B2A', '#10243A']} style={styles.container}> 
@@ -580,6 +602,8 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
           </BlurView> 
         </Modal> 
 
+        {appAlert} 
+
         {uploading && (
           <UploadProgressOverlay
             progress={uploadProgress}
@@ -591,14 +615,14 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
     </GestureHandlerRootView> 
   ); 
 } 
- 
+
 // ============================================================ 
 // ОСНОВНОЙ ЭКСПОРТИРУЕМЫЙ КОМПОНЕНТ: НАВИГАТОР С ВКЛАДКАМИ 
 // ============================================================ 
- 
+
 function MainTabs() { 
   const insets = useSafeAreaInsets(); 
- 
+
   return ( 
     <Tab.Navigator 
       screenOptions={({ route }: { route: RouteProp<TabParamList, keyof TabParamList> }) => ({ 
@@ -653,9 +677,9 @@ function MainTabs() {
     </Tab.Navigator> 
   ); 
 } 
- 
+
 export default MainTabs; 
- 
+
 // --- Стили --- 
 const styles = StyleSheet.create({ 
   container: { flex: 1 }, 
