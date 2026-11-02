@@ -108,7 +108,6 @@ export default function ProfileScreen() {
       if (!profileData) {
         throw new Error("Empty response from profile endpoint");
       }
-      console.log(profileData);
       setProfile(profileData);
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -148,8 +147,7 @@ export default function ProfileScreen() {
       const updatedProfile = await apiRequest<UserProfile>(profileUrl, 'PATCH', formData);
       if (!updatedProfile) {
         throw new Error("Empty response from profile update");
-      }
-      console.log(updatedProfile);  
+      }  
       setProfile(updatedProfile);
       showAppAlert({
         title: 'Success',

@@ -483,8 +483,6 @@ export default function ConversationScreen({
     try {
       setLoading(true);
 
-      console.log('🚀 [CHAT] Старт загрузки чата...');
-
       getConversationDetails(conversationId)
         .then((data) => {
           if (data?.title) {
@@ -504,48 +502,18 @@ export default function ConversationScreen({
         messagesData &&
         Array.isArray(messagesData.results)
       ) {
-        console.log(
-          '=================================================='
-        );
-
-        console.log(
-          '📥 [СЫРЫЕ ДАННЫЕ С СЕРВЕРА] Первая страница:'
-        );
 
         messagesData.results.forEach((message, index) => {
           const time =
             message.timestamp ??
             message.created_at ??
             'НЕТ ВРЕМЕНИ';
-
-          console.log(
-            `[Сервер #${index}] ID: ${message.id} | ` +
-              `Time: ${time} | Role: ${message.role} | ` +
-              `"${message.content
-                ?.substring(0, 15)
-                .replace(/\n/g, ' ')}..."`
-          );
         });
-
-        console.log(
-          '=================================================='
-        );
-
-        /*
-         * Бэкенд уже должен возвращать:
-         * новые → старые
-         *
-         * Поэтому reverse здесь не нужен.
-         */
 
         setMessages(messagesData.results);
         setNextCursor(messagesData.next);
       }
     } catch (error) {
-      console.error(
-        '❌ [CHAT] Ошибка первичной загрузки:',
-        error
-      );
 
       showAppAlert({
         title: 'Error',
@@ -565,16 +533,10 @@ export default function ConversationScreen({
 
   const handleLoadMore = useCallback(async () => {
     if (loadingMoreRef.current) {
-      console.log(
-        '⏳ [PAGINATION] Пропуск: загрузка уже идет...'
-      );
       return;
     }
 
     if (!nextCursor) {
-      console.log(
-        '🏁 [PAGINATION] Пропуск: больше нет старых сообщений'
-      );
       return;
     }
 
@@ -582,9 +544,6 @@ export default function ConversationScreen({
     setLoadingMore(true);
 
     try {
-      console.log(
-        '📜 [PAGINATION] Загружаем более старые сообщения...'
-      );
 
       const data = await getConversationMessages(conversationId, nextCursor);
       if (!data) {
@@ -595,13 +554,7 @@ export default function ConversationScreen({
         return;
       }
 
-      console.log('📦 [RAW PAGE FROM SERVER]');
-
       data.results.forEach((message, index) => {
-        console.log(
-          `#${index} | ID: ${message.id} | ` +
-            `${message.content.substring(0, 20)}`
-        );
       });
 
       setMessages((previousMessages) => {
@@ -620,22 +573,6 @@ export default function ConversationScreen({
         const total =
           previousMessages.length +
           uniqueOlderMessages.length;
-
-        console.log(
-          `🎉 [PAGINATION] Добавлено старых сообщений: ` +
-            `${uniqueOlderMessages.length}. ` +
-            `Всего сообщений: ${total}`
-        );
-
-        /*
-         * previousMessages:
-         * новые → старые
-         *
-         * data.results:
-         * ещё более старые
-         *
-         * Поэтому старую страницу добавляем в конец.
-         */
 
         return [
           ...previousMessages,
@@ -662,19 +599,6 @@ export default function ConversationScreen({
       return;
     }
 
-    console.log(
-      '=================================================='
-    );
-
-    console.log(
-      '📱 [ОТОБРАЖЕНИЕ] Порядок от низа к верху:'
-    );
-
-    /*
-     * В inverted FlatList:
-     * messages[0] находится внизу экрана.
-     */
-
     messages.forEach((message, index) => {
       const time =
         message.timestamp ??
@@ -691,18 +615,8 @@ export default function ConversationScreen({
         tag = '⬆️ [САМЫЙ ВЕРХ ЭКРАНА]';
       }
 
-      console.log(
-        `${tag} -> ID: ${message.id} | ` +
-          `Time: ${time} | Role: ${message.role} | ` +
-          `"${message.content
-            ?.substring(0, 15)
-            .replace(/\n/g, ' ')}..."`
-      );
     });
 
-    console.log(
-      '=================================================='
-    );
   }, [messages]);
 
   // --- ОТПРАВКА СООБЩЕНИЯ ---
@@ -715,11 +629,6 @@ export default function ConversationScreen({
     const userMessageContent = input.trim();
 
     setInput('');
-
-    console.log(
-      '📤 [SEND] Отправка сообщения:',
-      userMessageContent
-    );
 
     LayoutAnimation.configureNext(
       LayoutAnimation.Presets.easeInEaseOut
@@ -735,11 +644,6 @@ export default function ConversationScreen({
       role: 'user',
       content: userMessageContent,
     };
-
-    /*
-     * Пока ИИ ещё не ответил, сообщение пользователя —
-     * самое новое, поэтому ставим его в начало.
-     */
 
     setMessages((previousMessages) => [
       optimisticUserMessage,
@@ -760,15 +664,8 @@ export default function ConversationScreen({
           userMessageContent
         );
 
-      console.log(
-        '🤖 [SEND] Ответ сервера получен:',
-        response
-      );
 
       setMessages((previousMessages) => {
-        /*
-         * Удаляем оптимистическое сообщение.
-         */
 
         const withoutOptimistic =
           previousMessages.filter(
@@ -783,13 +680,6 @@ export default function ConversationScreen({
 
         const incomingMessages: Message[] = [];
 
-        /*
-         * Ответ ИИ создан позже сообщения пользователя,
-         * поэтому он является самым новым.
-         *
-         * Итоговый порядок:
-         * ai_response → user_message → старая история
-         */
 
         if (response?.ai_response) {
           incomingMessages.push(
@@ -814,10 +704,6 @@ export default function ConversationScreen({
           ...withoutOptimistic,
         ];
       });
-
-      console.log(
-        '✅ [SEND] Сообщения добавлены в стейт'
-      );
 
       if (
         isFirstMessage &&
@@ -985,10 +871,10 @@ export default function ConversationScreen({
           style={[
             styles.inputContainer,
             {
-              paddingBottom:
-                insets.bottom > 0
-                  ? insets.bottom
-                  : 12,
+              paddingBottom: Math.max(
+                insets.bottom,
+                Platform.OS === 'android' ? 24 : 12
+              ),
             },
           ]}
         >
@@ -1033,7 +919,7 @@ export default function ConversationScreen({
               >
                 <Ionicons
                   name="arrow-up"
-                  size={18}
+                  size={20}
                   color={
                     input.trim().length > 0
                       ? '#F4F8FF'
@@ -1414,27 +1300,28 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F1D2F',
-    borderRadius: 24,
+    backgroundColor: '#102238',
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: 'rgba(121, 165, 218, 0.2)',
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 7,
-    elevation: 2,
+    borderColor: 'rgba(121, 165, 218, 0.32)',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    shadowColor: '#426A9A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 9,
+    elevation: 3,
   },
   input: {
     flex: 1,
-    minHeight: 38,
-    maxHeight: 120,
+    minHeight: 46,
+    maxHeight: 140,
     color: '#F4F8FF',
-    fontSize: 14.5,
-    paddingTop: Platform.OS === 'ios' ? 8 : 6,
+    fontSize: 15.5,
+    lineHeight: 22,
+    paddingTop: Platform.OS === 'ios' ? 10 : 8,
     paddingBottom: 8,
-    marginRight: 6,
+    marginRight: 8,
   },
   sendButton: {
     justifyContent: 'center',
@@ -1444,9 +1331,9 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   sendButtonGradient: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,

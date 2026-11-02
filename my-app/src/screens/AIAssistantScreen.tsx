@@ -125,7 +125,7 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(({ item, onPress,
         <TouchableOpacity
           style={styles.itemContainer}
           onPress={() => onPress(item.id)}
-          activeOpacity={0.7}
+          activeOpacity={1}
         >
           {/* Иконка и градиент в зависимости от режима */}
           <LinearGradient colors={modeInfo.colors} style={styles.itemIcon}>

@@ -21,16 +21,13 @@ export function setUnauthorizedHandler(
 }
 
 async function performTokenRefresh(): Promise<string | null> {
-  console.log("[AUTH] Starting token refresh...");
 
   const refreshToken = await AsyncStorage.getItem("refreshToken");
 
   if (!refreshToken) {
-    console.log("[AUTH] Refresh token not found in AsyncStorage");
     return null;
   }
 
-  console.log("[AUTH] Refresh token found, sending refresh request...");
 
   try {
     const response = await fetch(`${BASE_URL}/auth/refresh/`, {
@@ -43,27 +40,14 @@ async function performTokenRefresh(): Promise<string | null> {
       }),
     });
 
-    console.log("[AUTH] Refresh HTTP status:", response.status);
 
     if (!response.ok) {
-      console.log("[AUTH] Refresh request failed");
       return null;
     }
 
     const data = await response.json();
 
-    console.log(
-      "[AUTH] Refresh response:",
-      "access:",
-      !!data.access,
-      "refresh:",
-      !!data.refresh
-    );
-
     if (!data.access || !data.refresh) {
-      console.log(
-        "[AUTH] Refresh response is missing access or refresh token"
-      );
       return null;
     }
 
@@ -71,8 +55,6 @@ async function performTokenRefresh(): Promise<string | null> {
       ["accessToken", data.access],
       ["refreshToken", data.refresh],
     ]);
-
-    console.log("[AUTH] New access + refresh tokens saved");
 
     return data.access;
   } catch (error) {
@@ -83,7 +65,6 @@ async function performTokenRefresh(): Promise<string | null> {
 
 async function requestNewAccessToken(): Promise<string | null> {
   if (refreshPromise) {
-    console.log("[AUTH] Refresh already in progress, waiting...");
     return refreshPromise;
   }
 
@@ -175,14 +156,6 @@ export async function apiRequest<T>(
 ): Promise<T | null> {
   let token = await AsyncStorage.getItem("accessToken");
 
-  console.log(
-    `[API] ${method} ${endpoint}`,
-    "hasAccessToken:",
-    !!token,
-    "retry:",
-    retry
-  );
-
   const headers: HeadersInit = {
     ...(body instanceof FormData
       ? {}
@@ -246,8 +219,6 @@ export async function apiRequest<T>(
     );
   }
 
-  console.log(`[API] ${method} ${endpoint} → ${responseStatus}`);
-
   // ============================================
   // ACCESS TOKEN EXPIRED
   // ============================================
@@ -257,16 +228,10 @@ export async function apiRequest<T>(
     retry &&
     endpoint !== "/auth/refresh/"
   ) {
-    console.log("[AUTH] Access token rejected (401)");
-    console.log("[AUTH] Access expired, attempting refresh...");
 
     const newAccessToken = await requestNewAccessToken();
 
     if (newAccessToken) {
-      console.log(
-        "[AUTH] Token refresh successful, retrying original request:",
-        endpoint
-      );
 
       // При повторной загрузке начинаем отсчёт заново.
       onUploadProgress?.(0);
@@ -281,17 +246,11 @@ export async function apiRequest<T>(
       );
     }
 
-    console.log("[AUTH] Refresh failed — session expired");
-    console.log("[AUTH] Clearing user session...");
-
     await AsyncStorage.multiRemove([
       "user",
       "accessToken",
       "refreshToken",
     ]);
-
-    console.log("[AUTH] AsyncStorage session data cleared");
-    console.log("[AUTH] Calling unauthorized handler");
 
     onUnauthorized?.();
 
@@ -303,9 +262,6 @@ export async function apiRequest<T>(
   // ============================================
 
   if (responseStatus < 200 || responseStatus >= 300) {
-    console.log(
-      `[API] Request failed: ${method} ${endpoint} → ${responseStatus}`
-    );
 
     let errorMessage =
       responseText || `Server error (${responseStatus})`;
@@ -330,11 +286,8 @@ export async function apiRequest<T>(
   }
 
   if (!responseText) {
-    console.log(`[API] ${method} ${endpoint} → empty response`);
     return null;
   }
-
-  console.log(`[API] ${method} ${endpoint} → success`);
 
   return JSON.parse(responseText) as T;
 }
