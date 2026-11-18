@@ -269,6 +269,7 @@ export default function DictionaryScreen() {
   const isLoadingRef = useRef(true);
   const queryParamsRef = useRef<TranslationQueryParams>({});
   const hasFocusedOnceRef = useRef(false);
+  const requestIdRef = useRef(0);
 
   // BUILD CURRENT PARAMS
   const currentParams = useMemo((): TranslationQueryParams => {
@@ -292,9 +293,15 @@ export default function DictionaryScreen() {
 
       if (!isInitial && isMoreLoadingRef.current) return;
 
+      // Новый «начальный» запрос инвалидирует все предыдущие
+      const requestId = isInitial ? ++requestIdRef.current : requestIdRef.current;
+
       if (isInitial) {
         setIsLoading(true);
         isLoadingRef.current = true;
+        // новый поиск отменяет подгрузку, иначе флаг «залипнет»
+        setIsMoreLoading(false);
+        isMoreLoadingRef.current = false;
       } else {
         setIsMoreLoading(true);
         isMoreLoadingRef.current = true;
@@ -307,11 +314,17 @@ export default function DictionaryScreen() {
         let endpoint = `/translations/${baseQuery}`;
 
         if (pageQuery) {
-          const pageParams = pageQuery.startsWith("?") ? pageQuery.substring(1) : pageQuery;
-          endpoint = pageParams.length > 0 ? `/translations/?${pageParams}` : `/translations/`;
+          const pageParams = pageQuery.replace(/^\?/, "");
+          if (pageParams) {
+            // фильтры сохраняем, добавляем page/cursor
+            endpoint += baseQuery ? `&${pageParams}` : `?${pageParams}`;
+          }
         }
 
         const response = await apiRequest<PaginatedTranslations | TranslationEntry[]>(endpoint, "GET");
+
+        // Пока ждали ответ, фильтры сменились — этот ответ устарел
+        if (requestId !== requestIdRef.current) return;
 
         if (!response) throw new Error("Empty response from /translations/");
 
@@ -338,13 +351,16 @@ export default function DictionaryScreen() {
         setNextPageQuery(next);
         nextPageQueryRef.current = next;
       } catch (err: any) {
+        if (requestId !== requestIdRef.current) return;
         console.error("Failed to load dictionary:", err);
         setError(err?.message || "Failed to load translations.");
       } finally {
-        setIsLoading(false);
-        isLoadingRef.current = false;
-        setIsMoreLoading(false);
-        isMoreLoadingRef.current = false;
+        if (requestId === requestIdRef.current) {
+          setIsLoading(false);
+          isLoadingRef.current = false;
+          setIsMoreLoading(false);
+          isMoreLoadingRef.current = false;
+        }
       }
     },
     []

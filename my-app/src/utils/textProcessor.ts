@@ -14,8 +14,8 @@ const SPLIT_LEADING_NUMBER = true;
 
 /* ----------------------------- Плейсхолдеры ------------------------------- */
 
-const DOT = "\uE000";
-const ELLIP = "\uE001";
+const DOT = "";
+const ELLIP = "";
 
 /* ------------------------------- Словари ---------------------------------- */
 
@@ -62,10 +62,13 @@ const OPENERS = `"“‘'«„(\\[`;
 const CLOSERS = `"'”’»“›」』)\\]`;
 
 // Невидимые символы из EPUB/FB2
-const INVISIBLE_RE = /[\u00AD\u200B-\u200D\u2060\uFEFF]/g;
+const INVISIBLE_RE = /[­​-‍⁠﻿]/g;
+
+// Неразрывный дефис -> обычный дефис
+const NON_BREAKING_HYPHEN_RE = /‑/g;
 
 // Многоточие: ". . .", "...", "....", ".  .  .", "…"
-const ELLIPSIS_RE = /\.(?:[ \t\u00A0\u2009\u202F]*\.){2,}|\u2026/g;
+const ELLIPSIS_RE = /\.(?:[ \t   ]*\.){2,}|…/g;
 
 // После многоточия начинается новое предложение
 const SENTENCE_START_AFTER_RE = new RegExp(
@@ -74,6 +77,9 @@ const SENTENCE_START_AFTER_RE = new RegExp(
 );
 
 const NUMBERED_LIST_RE = /(^|\n)([ \t]*\d{1,3})\.(?=\s)/g;
+
+// Строка, начинающаяся с маркера списка: "2. Text", "3) Text"
+const LIST_ITEM_LINE_RE = /^\d{1,3}[.)]\s+\S/;
 
 const MULTIDOT_RE = new RegExp(
   `${NOT_LETTER_BEFORE}(${ALWAYS_PROTECTED_MULTIDOT.join("|")})\\.(?=\\s)`,
@@ -111,7 +117,7 @@ const SPLIT_RE = new RegExp(
   "u"
 );
 
-const PUNCTUATION_ONLY_RE = /^[.!?\u2026"'“”‘’«»„)\]\-–—。！？]+$/;
+const PUNCTUATION_ONLY_RE = /^[.!?…"'“”‘’«»„)\]\-–—。！？]+$/;
 const LOWERCASE_START_RE = new RegExp(`^[${LOWER}]`, "u");
 const DASH_LOWER_START_RE = new RegExp(`^[—–-]\\s*[${LOWER}]`, "u"); // "— сказал он."
 
@@ -126,14 +132,14 @@ const WHITESPACE_RE = /\s+/g;
 /* ------------------------ Защита / восстановление ------------------------- */
 
 function protectDots(input: string): string {
-  let text = input.replace(/[\uE000\uE001]/g, "");
+  let text = input.replace(/[]/g, "");
 
   // 1. Многоточие
   text = text.replace(ELLIPSIS_RE, (match, offset: number, full: string) => {
     const after = full.slice(offset + match.length);
     const endsSentence = SENTENCE_START_AFTER_RE.test(after);
 
-    if (match === "\u2026") return endsSentence ? match : ELLIP;
+    if (match === "…") return endsSentence ? match : ELLIP;
 
     const chars = match.split("");
     const lastDotIndex = chars.lastIndexOf(".");
@@ -166,7 +172,7 @@ function protectDots(input: string): string {
 }
 
 function restoreDots(text: string): string {
-  return text.replace(/\uE000/g, ".").replace(/\uE001/g, "\u2026");
+  return text.replace(//g, ".").replace(//g, "…");
 }
 
 /* ------------------------ Разбиение на предложения ------------------------ */
@@ -222,7 +228,10 @@ function splitLine(line: string): string[] {
 }
 
 function splitIntoSentences(paragraph: string): string[] {
-  const cleaned = paragraph.replace(INVISIBLE_RE, "").trim();
+  const cleaned = paragraph
+    .replace(INVISIBLE_RE, "")
+    .replace(NON_BREAKING_HYPHEN_RE, "-")
+    .trim();
   const lines = cleaned.split(/\r?\n+/).map((l) => l.trim()).filter(Boolean);
 
   const result: string[] = [];
@@ -239,6 +248,11 @@ function splitIntoSentences(paragraph: string): string[] {
     if (HEADING_NUMBER_RE.test(line)) {
       flush();
       result.push(line); // номер главы — отдельный чанк
+    } else if (LIST_ITEM_LINE_RE.test(line)) {
+      // Пункт списка начинает новый буфер: "2." окажется в начале строки,
+      // и NUMBERED_LIST_RE защитит точку, а не приклеит номер к предыдущему пункту.
+      flush();
+      buffer.push(line);
     } else {
       buffer.push(line);
     }
