@@ -123,6 +123,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressToSaveRef = useRef<{ order: number; page: number }>({ order: currentOrder, page: currentPage });
   const settingsDebounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstOpenRef = useRef<boolean>(true);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -204,7 +205,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   }, []);
 
   const fetchChapter = useCallback(
-    async (order: number) => {
+    async (order: number): Promise<boolean> => {
       Speech.stop();
       setSpeakingIdentifier(null);
       clearPhraseSelection();
@@ -239,12 +240,14 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         setCurrentOrder(order);
         setCurrentPage(1);
         setIsPaginating(true);
+        return true;
       } catch (e) {
         showAppAlert({
           title: 'Error',
           message: `Failed to load chapter ${order}.`,
           type: 'error',
         });
+        return false;
       } finally {
         setLoading(false);
       }
@@ -404,7 +407,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       let targetPageIndex = 0;
 
       if (totalPages > 0) {
-        if (isInitialChapterLoad.current && currentOrder === initialChapterOrder) {
+        if (isFirstOpenRef.current && isInitialChapterLoad.current) {
           // Первое открытие изначальной главы:
           // используем сохранённую сервером страницу.
           targetPageIndex = Math.max(0, Math.min(initialLastReadPage - 1, totalPages - 1));
@@ -451,6 +454,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         setCurrentPage(safePageIndex + 1);
 
         isInitialChapterLoad.current = false;
+        isFirstOpenRef.current = false;
         pendingPositionRestoreRef.current = null;
       }, 50);
     },
@@ -675,8 +679,16 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const changeChapter = useCallback(
     async (newChapterOrder: number) => {
       if (loading) return;
+
+      // Фиксируем место в старой главе
       await saveProgress(currentOrder, currentPage);
-      fetchChapter(newChapterOrder);
+
+      const loaded = await fetchChapter(newChapterOrder);
+
+      // Новая глава открыта: это уже прогресс, даже если ничего не листали
+      if (loaded) {
+        saveProgress(newChapterOrder, 1);
+      }
     },
     [loading, currentOrder, currentPage, fetchChapter, saveProgress]
   );
