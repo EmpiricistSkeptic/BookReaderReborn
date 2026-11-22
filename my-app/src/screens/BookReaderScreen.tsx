@@ -53,6 +53,33 @@ const themes: Record<ThemeName, ThemeConfig> = {
 
 type Page = StructuredItem[];
 
+const MAX_TRANSLATION_CONTEXT_LENGTH = 1000;
+
+const getSelectionContext = (
+  structuredContent: StructuredItem[],
+  chunkIndex: number
+): string => {
+  const chunk = structuredContent.find(
+    (item) =>
+      item.type === 'chunk' &&
+      item.originalIndex === chunkIndex
+  );
+
+  const context = chunk?.content?.trim() ?? '';
+
+  if (!context) return '';
+
+  if (context.length > MAX_TRANSLATION_CONTEXT_LENGTH) {
+    console.warn(
+      'Translation context exceeds the allowed length:',
+      context.length
+    );
+    return '';
+  }
+
+  return context;
+};
+
 interface ChapterInfo {
   id: number | string;
   title: string;
@@ -511,7 +538,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
   // Обычный перевод одного слова. Логика выделения фразы живёт в TextChunk.
   const handleWordPress = useCallback(
-    async (word: string) => {
+    async (word: string, chunkIndex: number) => {
       const cleanedWord = word.trim().replace(/[.,!?;:"]+$/, '');
       if (cleanedWord.length === 0) return;
 
@@ -525,11 +552,16 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       setTextAnalysis(null);
       setAnalysisError(null);
       setIsLoadingAnalysis(false);
+      const context = getSelectionContext(
+        structuredContent,
+        chunkIndex
+      );
 
       try {
         const result = (await apiRequest('/translations/', 'POST', {
           text: cleanedWord,
           book: bookId,
+          context,
           service: translationService,
         })) as TranslationResult;
 
@@ -546,7 +578,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         setIsTranslating(false);
       }
     },
-    [bookId, translationService, recordWordClick, addKnownWord]
+    [bookId, translationService, recordWordClick, addKnownWord, structuredContent]
   );
 
   const handlePhraseTranslate = useCallback(async () => {
@@ -562,11 +594,16 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     setAnalysisError(null);
     setIsLoadingAnalysis(false);
     bottomSheetRef.current?.expand();
+    const context = getSelectionContext(
+      structuredContent,
+      phraseSelection.start.chunkIndex
+    );
 
     try {
       const result = (await apiRequest('/translations/', 'POST', {
         text: phraseSelection.text,
         book: bookId,
+        context,
         service: translationService,
       })) as TranslationResult;
 
@@ -582,7 +619,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     } finally {
       setIsTranslating(false);
     }
-  }, [phraseSelection, bookId, translationService]);
+  }, [phraseSelection, bookId, translationService, structuredContent]);
 
   const loadTextAnalysis = useCallback(async () => {
     const translationId = translationResult?.id;
