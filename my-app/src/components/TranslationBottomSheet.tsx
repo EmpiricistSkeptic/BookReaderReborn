@@ -6,7 +6,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Animated,
-  ViewStyle,
+  Platform,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +19,7 @@ import WordAnalysisCard from './WordAnalysisCard';
 import ExpressionAnalysisCard from './ExpressionAnalysisCard';
 import SentenceAnalysisCard from './SentenceAnalysisCard';
 import type { TextAnalysisResponse, TranslationResult } from './text-analysis.types';
+
 // ============================================================
 // SHARED TYPES
 // ============================================================
@@ -66,6 +67,45 @@ interface TranslationBottomSheetProps {
 
   bookLanguage: string;
 }
+
+// ============================================================
+// TYPOGRAPHY + SMALL BUILDING BLOCKS
+// ============================================================
+
+const SERIF = Platform.select({
+  ios: 'Georgia',
+  android: 'serif',
+  default: 'Georgia, "Times New Roman", serif',
+});
+
+const ERROR_COLOR = '#e74c3c';
+
+const Rule: React.FC<{ color: string; opacity?: number; style?: object }> = ({
+  color,
+  opacity = 0.35,
+  style,
+}) => (
+  <View
+    style={[styles.rule, { backgroundColor: color, opacity }, style]}
+  />
+);
+
+const Eyebrow: React.FC<{
+  label: string;
+  color: string;
+  ruleColor: string;
+  withRule?: boolean;
+}> = ({ label, color, ruleColor, withRule = true }) => (
+  <View style={styles.eyebrowRow}>
+    <Text style={[styles.eyebrowText, { color }]}>{label}</Text>
+    {withRule ? <Rule color={ruleColor} style={styles.eyebrowRule} /> : null}
+  </View>
+);
+
+const TABS: { page: 0 | 1; label: string }[] = [
+  { page: 0, label: 'Translation' },
+  { page: 1, label: 'Analysis' },
+];
 
 // ============================================================
 // COMPONENT
@@ -128,19 +168,6 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
     translationResult?.selection_form === 'multi_token' ||
     translationResult?.selection_form === 'unknown';
 
-  const cardStyle: ViewStyle = {
-    backgroundColor: theme.bg[0],
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: theme.type === 'dark' ? 0.4 : 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  };
-
-  const alternativesContainerStyle: ViewStyle = {
-    borderColor: theme.disabled,
-  };
-
   const animatedContentStyle = {
     opacity: transition,
     transform: [
@@ -159,7 +186,7 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
       `word-${translationResult?.original_text}`,
       bookLanguage
     );
-  
+
   return (
     <BottomSheet
       ref={bottomSheetRef}
@@ -168,65 +195,42 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
       enableDynamicSizing={false}
       onChange={onChange}
       enablePanDownToClose={true}
-      backgroundStyle={{ backgroundColor: theme.ui_bg }}
-      handleIndicatorStyle={{ backgroundColor: theme.tint }}
+      backgroundStyle={[styles.sheetBackground, { backgroundColor: theme.ui_bg }]}
+      handleIndicatorStyle={{ backgroundColor: theme.tint, width: 36, height: 3 }}
     >
-      {/* TABS */}
+      {/* ============================ TABS ============================ */}
       <View style={styles.tabsWrapper}>
-        <View
-          style={[
-            styles.tabsContainer,
-            { backgroundColor: `${theme.disabled}26` },
-          ]}
-        >
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.tabButton,
-              currentPage === 0 && [
-                styles.tabButtonActive,
-                { backgroundColor: theme.bg[0] },
-              ],
-            ]}
-            onPress={() => goToPage(0)}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                {
-                  color: currentPage === 0 ? theme.tint : theme.disabled,
-                  fontWeight: currentPage === 0 ? '700' : '500',
-                },
-              ]}
-            >
-              Translation
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.tabsRow}>
+          {TABS.map(({ page, label }) => {
+            const active = currentPage === page;
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.tabButton,
-              currentPage === 1 && [
-                styles.tabButtonActive,
-                { backgroundColor: theme.bg[0] },
-              ],
-            ]}
-            onPress={() => goToPage(1)}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                {
-                  color: currentPage === 1 ? theme.tint : theme.disabled,
-                  fontWeight: currentPage === 1 ? '700' : '500',
-                },
-              ]}
-            >
-              Analysis
-            </Text>
-          </TouchableOpacity>
+            return (
+              <TouchableOpacity
+                key={page}
+                activeOpacity={0.7}
+                containerStyle={styles.tabContainer}
+                style={styles.tab}
+                onPress={() => goToPage(page)}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    { color: active ? theme.tint : theme.disabled },
+                  ]}
+                >
+                  {label}
+                </Text>
+                <View
+                  style={[
+                    styles.tabIndicator,
+                    { backgroundColor: active ? theme.tint : 'transparent' },
+                  ]}
+                />
+              </TouchableOpacity>
+            );
+          })}
         </View>
+        <Rule color={theme.disabled} />
       </View>
 
       {currentPage === 0 ? (
@@ -240,127 +244,116 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
             {isTranslating ? (
               <View style={styles.centerContent}>
                 <ActivityIndicator size="large" color={theme.tint} />
+                <Text style={[styles.loadingText, { color: theme.disabled }]}>
+                  Translating…
+                </Text>
               </View>
             ) : translationResult ? (
               translationResult.error ? (
-                <Text style={[styles.errorText, { color: '#e74c3c' }]}>
+                <Text style={[styles.errorText, { color: ERROR_COLOR }]}>
                   {translationResult.error}
                 </Text>
               ) : (
                 <>
-                  <View
-                    style={[
-                      styles.card,
-                      cardStyle,
-                      isPhrase && styles.cardPhrase,
-                    ]}
-                  >
-                    {isPhrase ? (
-                      <>
-                        <View style={styles.phraseHeader}>
-                          <Text
-                            style={[
-                              styles.phraseLabel,
-                              { color: theme.disabled },
-                            ]}
-                          >
-                            ORIGINAL
-                          </Text>
+                  {/* Original */}
+                  <Eyebrow
+                    label="ORIGINAL"
+                    color={theme.tint}
+                    ruleColor={theme.disabled}
+                  />
 
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            style={styles.speakButton}
-                            onPress={speakOriginal}
-                          >
-                            <Ionicons
-                              name="volume-medium-outline"
-                              size={24}
-                              color={theme.tint}
-                            />
-                          </TouchableOpacity>
-                        </View>
-
-                        <Text
-                          style={[styles.phraseOriginal, { color: theme.tint }]}
-                        >
-                          {translationResult.original_text}
-                        </Text>
-
-                        <View style={styles.phraseDivider} />
-
-                        <Text
-                          style={[
-                            styles.phraseLabel,
-                            { color: theme.disabled },
-                          ]}
-                        >
-                          TRANSLATION
-                        </Text>
-
-                        <Text
-                          style={[styles.phraseTranslated, { color: theme.text }]}
-                        >
-                          {translationResult.translated_text}
-                        </Text>
-                      </>
-                    ) : (
-                      <>
-                        <View style={styles.originalTextContainer}>
-                          <Text
-                            style={[styles.originalText, { color: theme.tint }]}
-                          >
-                            {translationResult.original_text}
-                          </Text>
-
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            style={styles.speakButton}
-                            onPress={speakOriginal}
-                          >
-                            <Ionicons
-                              name="volume-medium-outline"
-                              size={28}
-                              color={theme.tint}
-                            />
-                          </TouchableOpacity>
-                        </View>
-
-                        <Text
-                          style={[styles.translatedText, { color: theme.text }]}
-                        >
-                          {translationResult.translated_text}
-                        </Text>
-                      </>
-                    )}
-                  </View>
-
-                  {hasAlternatives && translationResult.alternatives ? (
-                    <View
+                  <View style={styles.originalRow}>
+                    <Text
                       style={[
-                        styles.alternativesContainer,
-                        alternativesContainerStyle,
+                        styles.originalText,
+                        isPhrase
+                          ? styles.originalPhrase
+                          : originalText.length > 16 && styles.originalWordLong,
+                        { color: theme.text },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.alternativesTitle,
-                          { color: theme.disabled },
-                        ]}
-                      >
-                        OTHER OPTIONS
-                      </Text>
+                      {translationResult.original_text}
+                    </Text>
 
-                      <Text
-                        style={[styles.alternativesText, { color: theme.text }]}
-                      >
-                        {alternatives?.join('  •  ')}
-                      </Text>
+                    <TouchableOpacity
+                      activeOpacity={0.6}
+                      style={[styles.speakButton, { borderColor: theme.tint }]}
+                      onPress={speakOriginal}
+                    >
+                      <Ionicons
+                        name="volume-medium-outline"
+                        size={20}
+                        color={theme.tint}
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Double rule */}
+                  <View style={styles.doubleRule}>
+                    <View
+                      style={[styles.heavyRule, { backgroundColor: theme.tint }]}
+                    />
+                    <Rule color={theme.disabled} style={styles.flexRule} />
+                  </View>
+
+                  {/* Translation */}
+                  <Eyebrow
+                    label="TRANSLATION"
+                    color={theme.disabled}
+                    ruleColor={theme.disabled}
+                    withRule={false}
+                  />
+
+                  <Text
+                    style={[
+                      styles.translatedText,
+                      isPhrase && styles.translatedPhrase,
+                      { color: theme.text },
+                    ]}
+                  >
+                    {translationResult.translated_text}
+                  </Text>
+
+                  {/* Alternatives */}
+                  {hasAlternatives && alternatives ? (
+                    <View style={styles.alternativesBlock}>
+                      <Eyebrow
+                        label="OTHER OPTIONS"
+                        color={theme.disabled}
+                        ruleColor={theme.disabled}
+                      />
+
+                      <View style={styles.alternativesWrap}>
+                        {alternatives.map((alt, index) => (
+                          <View
+                            key={`${alt}-${index}`}
+                            style={[
+                              styles.alternativeChip,
+                              { borderColor: theme.disabled },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.alternativeText,
+                                { color: theme.text },
+                              ]}
+                            >
+                              {alt}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
                     </View>
                   ) : null}
 
-                  <Text style={[styles.metaText, { color: theme.disabled }]}>
-                    {`Translated by ${translationResult.service || 'unknown'}`}
-                  </Text>
+                  {/* Colophon */}
+                  <View style={styles.colophon}>
+                    <Rule color={theme.disabled} style={styles.flexRule} />
+                    <Text style={[styles.metaText, { color: theme.disabled }]}>
+                      {`Translated by ${translationResult.service || 'unknown'}`}
+                    </Text>
+                    <Rule color={theme.disabled} style={styles.flexRule} />
+                  </View>
                 </>
               )
             ) : null}
@@ -375,25 +368,25 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
         >
           <Animated.View style={[styles.animatedContent, animatedContentStyle]}>
             {isLoadingAnalysis ? (
-              <View style={styles.analysisLoading}>
+              <View style={styles.centerContent}>
                 <ActivityIndicator size="large" color={theme.tint} />
                 <Text style={[styles.loadingText, { color: theme.disabled }]}>
-                  Analyzing text...
+                  Analyzing text…
                 </Text>
               </View>
             ) : analysisError ? (
               <View style={styles.analysisError}>
-                <Text style={[styles.errorText, { color: '#e74c3c' }]}>
+                <Text style={[styles.errorText, { color: ERROR_COLOR }]}>
                   {analysisError}
                 </Text>
 
                 <TouchableOpacity
-                  activeOpacity={0.8}
+                  activeOpacity={0.7}
                   style={[styles.retryButton, { borderColor: theme.tint }]}
                   onPress={onLoadAnalysis}
                 >
                   <Text style={[styles.retryButtonText, { color: theme.tint }]}>
-                    Retry
+                    RETRY
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -415,7 +408,7 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
               <Text
                 style={[styles.emptyAnalysisText, { color: theme.disabled }]}
               >
-                Tap "Analysis" to load text details.
+                Tap “Analysis” to load text details.
               </Text>
             )}
           </Animated.View>
@@ -430,33 +423,49 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
 // ============================================================
 
 const styles = StyleSheet.create({
+  rule: {
+    height: StyleSheet.hairlineWidth,
+  },
+  flexRule: {
+    flex: 1,
+  },
+
+  // SHEET
+  sheetBackground: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+  },
+
   // TABS
   tabsWrapper: {
-    alignItems: 'center',
-    paddingTop: 4,
-    paddingBottom: 12,
-    paddingHorizontal: 20,
+    width: '100%',
+    alignSelf: 'stretch',
+    paddingTop: 2,
+    paddingHorizontal: 24,
   },
-  tabsContainer: {
+  tabsRow: {
+    width: '100%',
     flexDirection: 'row',
-    borderRadius: 12,
-    padding: 4,
   },
-  tabButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 22,
-    borderRadius: 9,
+  tabContainer: {
+    flex: 1,
   },
-  tabButtonActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
+  tab: {
+    width: '100%',
+    alignItems: 'center',
+    paddingTop: 10,
   },
   tabText: {
-    fontSize: 14,
-    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 2.2,
+    textTransform: 'uppercase',
+    paddingBottom: 10,
+  },
+  tabIndicator: {
+    height: 2,
+    borderRadius: 2,
+    width: '100%',
   },
 
   // SCROLLABLE CONTENT
@@ -465,9 +474,9 @@ const styles = StyleSheet.create({
   },
   pageContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 6,
-    paddingBottom: 40,
+    paddingHorizontal: 24,
+    paddingTop: 22,
+    paddingBottom: 48,
   },
   animatedContent: {
     width: '100%',
@@ -476,221 +485,158 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 40,
+    paddingVertical: 48,
+  },
+  loadingText: {
+    marginTop: 14,
+    fontFamily: SERIF,
+    fontSize: 15,
+    fontStyle: 'italic',
+  },
+  errorText: {
+    fontFamily: SERIF,
+    fontSize: 16,
+    lineHeight: 24,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    padding: 20,
+  },
+
+  // EYEBROW
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  eyebrowText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 2.4,
+  },
+  eyebrowRule: {
+    flex: 1,
+    marginLeft: 12,
   },
 
   // TRANSLATION
-  errorText: {
-    fontSize: 16,
-    textAlign: 'center',
-    padding: 20,
-  },
-  card: {
-    width: '100%',
-    borderRadius: 16,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  cardPhrase: {
-    alignItems: 'stretch',
-  },
-  originalTextContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.08)',
-    paddingBottom: 15,
-    marginBottom: 15,
-    width: '100%',
-  },
-  originalText: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginRight: 15,
-    flexShrink: 1,
-    textAlign: 'center',
-  },
-  speakButton: {
-    padding: 5,
-  },
-  translatedText: {
-    fontSize: 22,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-
-  // PHRASE MODE
-  phraseHeader: {
+  originalRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginTop: 14,
   },
-  phraseLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
+  originalText: {
+    flex: 1,
+    fontFamily: SERIF,
+    fontSize: 38,
+    lineHeight: 45,
+    fontWeight: '400',
+    letterSpacing: -1.1,
+    marginRight: 16,
   },
-  phraseOriginal: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '500',
-    textAlign: 'left',
+  originalWordLong: {
+    fontSize: 28,
+    lineHeight: 35,
+    letterSpacing: -0.6,
   },
-  phraseDivider: {
-    height: 1,
-    backgroundColor: 'rgba(0,0,0,0.08)',
-    marginVertical: 14,
+  originalPhrase: {
+    fontSize: 22,
+    lineHeight: 32,
+    fontStyle: 'italic',
+    letterSpacing: -0.3,
   },
-  phraseTranslated: {
-    marginTop: 6,
-    fontSize: 20,
-    lineHeight: 28,
-    fontWeight: '600',
-    textAlign: 'left',
+  speakButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doubleRule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 22,
+    marginBottom: 22,
+  },
+  heavyRule: {
+    width: 36,
+    height: 3,
+    borderRadius: 2,
+  },
+  translatedText: {
+    marginTop: 12,
+    fontFamily: SERIF,
+    fontSize: 28,
+    lineHeight: 36,
+    fontWeight: '400',
+    letterSpacing: -0.5,
+  },
+  translatedPhrase: {
+    fontSize: 23,
+    lineHeight: 33,
+    letterSpacing: -0.3,
   },
 
-  alternativesContainer: {
-    width: '100%',
-    borderWidth: 1.5,
-    borderRadius: 16,
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    alignItems: 'center',
+  // ALTERNATIVES
+  alternativesBlock: {
+    marginTop: 34,
   },
-  alternativesTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 10,
+  alternativesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
   },
-  alternativesText: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
+  alternativeChip: {
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: 100,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
   },
-  metaText: {
-    marginTop: 20,
-    textAlign: 'center',
-    fontSize: 12,
+  alternativeText: {
+    fontFamily: SERIF,
+    fontSize: 15,
+    lineHeight: 20,
     fontStyle: 'italic',
   },
 
-  // WORD ANALYSIS
-  analysisLoading: {
-    flex: 1,
+  // COLOPHON
+  colophon: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 50,
+    marginTop: 36,
   },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
+  metaText: {
+    marginHorizontal: 14,
+    fontFamily: SERIF,
+    fontSize: 12,
+    fontStyle: 'italic',
+    letterSpacing: 0.3,
   },
+
+  // ANALYSIS STATES
   analysisError: {
     alignItems: 'center',
     paddingVertical: 30,
   },
   retryButton: {
-    marginTop: 15,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 20,
+    marginTop: 12,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: 100,
+    paddingHorizontal: 24,
     paddingVertical: 10,
   },
   retryButtonText: {
-    fontSize: 14,
+    fontSize: 11,
     fontWeight: '700',
-  },
-  analysisWord: {
-    fontSize: 28,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  ipaText: {
-    marginTop: 8,
-    fontSize: 18,
-  },
-  posText: {
-    marginTop: 8,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  analysisSection: {
-    width: '100%',
-    marginBottom: 22,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 10,
-  },
-  grammarRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 7,
-  },
-  grammarKey: {
-    fontSize: 14,
-    textTransform: 'capitalize',
-  },
-  grammarValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    maxWidth: '65%',
-    textAlign: 'right',
-  },
-  explanationText: {
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  synonymsText: {
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  exampleCard: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
-  },
-  exampleSource: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '600',
-  },
-  exampleTranslation: {
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 20,
+    letterSpacing: 2,
   },
   emptyAnalysisText: {
     textAlign: 'center',
     paddingVertical: 40,
+    fontFamily: SERIF,
     fontSize: 15,
-  },
-    formLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-  baseFormContainer: {
-    width: '100%',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.08)',
-    marginTop: 16,
-    paddingTop: 12,
-  },
-  baseFormWord: {
-    fontSize: 21,
-    fontWeight: '600',
-    textAlign: 'center',
+    fontStyle: 'italic',
   },
 });
 

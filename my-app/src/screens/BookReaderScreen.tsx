@@ -36,6 +36,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSelection } from '../contexts/SelectionContext';
 import { useAppAlert } from '../components/AppAlert';
 
+import { ReaderHeader, ReaderFooter } from '../components/ReaderChrome';
+
 // --- Константы ---
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const TAP_TIME_THRESHOLD = 250;
@@ -43,12 +45,13 @@ const TAP_POS_THRESHOLD = 10;
 const PROGRESS_SAVE_DEBOUNCE_MS = 1500;
 const SETTINGS_SAVE_DEBOUNCE_MS = 1000;
 
-export type ThemeName = 'light' | 'sepia' | 'dark';
+export type ThemeName = 'light' | 'sepia' | 'dark' | 'black';
 
 const themes: Record<ThemeName, ThemeConfig> = {
   light: { type: 'color', bg: ['#f5f5f5', '#e8e8e8'], text: '#2c3e50', tint: '#34495e', disabled: '#b0b9c1', ui_bg: 'rgba(255, 255, 255, 0.95)' },
   sepia: { type: 'color', bg: ['#f4ecd8', '#e9dec7'], text: '#5b4636', tint: '#7b6656', disabled: '#ab9a8e', ui_bg: 'rgba(244, 236, 216, 0.95)' },
   dark: { type: 'color', bg: ['#2c3e50', '#212f3c'], text: '#ecf0f1', tint: '#bdc3c7', disabled: '#7f8c8d', ui_bg: 'rgba(44, 62, 80, 0.95)' },
+  black: { type: 'color', bg: ['#000000', '#0a0a0a'], text: '#e6e6e6', tint: '#cfcfcf', disabled: '#6b6b6b', ui_bg: 'rgba(16, 16, 16, 0.96)' },
 };
 
 type Page = StructuredItem[];
@@ -836,7 +839,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   return (
     <GestureHandlerRootView style={styles.container}>
       <LinearGradient colors={currentTheme.bg} style={styles.container}>
-        <StatusBar barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
+        <StatusBar barStyle={theme === 'dark' || theme === 'black' ? 'light-content' : 'dark-content'} />
 
         {isPaginating && <Paginator structuredContent={structuredContent} pageStyle={pageStyle} onPaginated={handlePaginated} />}
 
@@ -878,93 +881,37 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
           </TouchableOpacity>
         ) : null}
 
-        <Animated.View
-          style={[styles.header, { backgroundColor: currentTheme.ui_bg, opacity: controlsOpacity, pointerEvents: controlsVisible ? 'auto' : 'none' }]}
-        >
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
-            <Ionicons name="arrow-back" size={24} color={currentTheme.tint} />
-          </TouchableOpacity>
-          <View style={styles.headerInfo}>
-            <Text style={[styles.headerTitle, { color: currentTheme.tint }]} numberOfLines={1}>
-              {chapterData?.chapter.title || 'Loading...'}
-            </Text>
-            <Text style={[styles.progressText, { color: currentTheme.tint }]}>
-              Chapter {currentOrder} of {totalChapters || '...'}
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={handleOpenBookDetail}
-              accessibilityLabel="Chapters"
-            >
-              <Ionicons name="list-outline" size={24} color={currentTheme.tint} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.iconButton} onPress={() => setStatsModalVisible(true)}>
-              <Ionicons name="ellipsis-vertical" size={22} color={currentTheme.tint} />
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
+        <ReaderHeader
+          theme={currentTheme}
+          opacity={controlsOpacity}
+          visible={controlsVisible}
+          title={chapterData?.chapter.title}
+          chapterOrder={currentOrder}
+          totalChapters={totalChapters}
+          onBack={() => navigation.goBack()}
+          onOpenChapters={handleOpenBookDetail}
+          onOpenStats={() => setStatsModalVisible(true)}
+        />
 
-        <Animated.View
-          style={[styles.footer, { backgroundColor: currentTheme.ui_bg, opacity: controlsOpacity, pointerEvents: controlsVisible ? 'auto' : 'none' }]}
-        >
-          <View style={styles.footerContent}>
-            <View style={styles.progressFooterContainer}>
-              <Text style={[styles.progressFooterText, { color: currentTheme.tint }]}>
-                Page {currentPage} of {pages.length}
-              </Text>
-              <View style={styles.progressFooterBar}>
-                <View style={[styles.progressFooterFill, { width: `${progressPercent}%`, backgroundColor: currentTheme.tint }]} />
-              </View>
-            </View>
-            <View style={styles.serviceSelectorContainer}>
-              <TouchableOpacity
-                style={[styles.serviceButton, translationService === 'deepl' && styles.serviceButtonActive]}
-                onPress={() => setTranslationService('deepl')}
-              >
-                <Text style={[styles.serviceButtonText, { color: currentTheme.tint }]}>DeepL</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.serviceButton, translationService === 'microsoft' && styles.serviceButtonActive]}
-                onPress={() => setTranslationService('microsoft')}
-              >
-                <Text style={[styles.serviceButtonText, { color: currentTheme.tint }]}>Microsoft</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.serviceButton, translationService === 'deepseek' && styles.serviceButtonActive]}
-                onPress={() => setTranslationService('deepseek')}
-              >
-                <Text style={[styles.serviceButtonText, { color: currentTheme.tint }]}>DeepSeek</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.settings}>
-              <TouchableOpacity onPress={() => handleFontSizeChange(fontSize - 1)} style={styles.iconButton}>
-                <Text style={[styles.fontSetting, { color: currentTheme.tint }]}>A-</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleThemeChange('light')} style={[styles.themeButton, theme === 'light' && styles.themeButtonActive]}>
-                <View style={[styles.themeCircle, { backgroundColor: '#f5f5f5' }]} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleThemeChange('sepia')} style={[styles.themeButton, theme === 'sepia' && styles.themeButtonActive]}>
-                <View style={[styles.themeCircle, { backgroundColor: '#f4ecd8' }]} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleThemeChange('dark')} style={[styles.themeButton, theme === 'dark' && styles.themeButtonActive]}>
-                <View style={[styles.themeCircle, { backgroundColor: '#2c3e50' }]} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleFontSizeChange(fontSize + 1)} style={styles.iconButton}>
-                <Text style={[styles.fontSetting, { color: currentTheme.tint }]}>A+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          <TouchableOpacity onPress={goToPrevChapter} disabled={loading || currentOrder <= 1} style={styles.navButtonLeft}>
-            <Ionicons name="chevron-back" size={24} color={currentOrder > 1 ? currentTheme.tint : currentTheme.disabled} />
-            <Text style={[styles.navText, { color: currentOrder > 1 ? currentTheme.tint : currentTheme.disabled }]}>Prev</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={goToNextChapter} disabled={loading || !chapterData || currentOrder >= totalChapters} style={styles.navButtonRight}>
-            <Text style={[styles.navText, { color: !chapterData || currentOrder < totalChapters ? currentTheme.tint : currentTheme.disabled }]}>Next</Text>
-            <Ionicons name="chevron-forward" size={24} color={!chapterData || currentOrder < totalChapters ? currentTheme.tint : currentTheme.disabled} />
-          </TouchableOpacity>
-        </Animated.View>
+        <ReaderFooter
+          theme={currentTheme}
+          themeName={theme}
+          opacity={controlsOpacity}
+          visible={controlsVisible}
+          currentPage={currentPage}
+          totalPages={pages.length}
+          progressPercent={progressPercent}
+          chapterOrder={currentOrder}
+          canGoPrev={!loading && currentOrder > 1}
+          canGoNext={!loading && !!chapterData && currentOrder < totalChapters}
+          onPrev={goToPrevChapter}
+          onNext={goToNextChapter}
+          fontSize={fontSize}
+          onFontSizeChange={handleFontSizeChange}
+          onThemeChange={handleThemeChange}
+          translationService={translationService}
+          onServiceChange={setTranslationService}
+        />
       </LinearGradient>
 
       {/* --- ИНТЕРАКТИВНЫЕ КОМПОНЕНТЫ ЗА ПРЕДЕЛАМИ ГРАДИЕНТА --- */}
@@ -997,55 +944,6 @@ const styles = StyleSheet.create({
   contentArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   statusContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   statusText: { marginTop: 15, fontSize: 16 },
-  header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 85,
-    paddingTop: 35,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    zIndex: 10,
-    borderBottomLeftRadius: 15,
-    borderBottomRightRadius: 15,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 120,
-    paddingBottom: 25,
-    flexDirection: 'row',
-    alignItems: 'center',
-    zIndex: 10,
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-  },
-  headerInfo: { alignItems: 'center', flex: 1, marginHorizontal: 10 },
-  headerTitle: { fontSize: 16, fontWeight: 'bold' },
-  headerActions: { flexDirection: 'row', alignItems: 'center' },
-  progressText: { fontSize: 12 },
-  iconButton: { padding: 10 },
-  footerContent: { flex: 1, justifyContent: 'space-between', paddingBottom: 5, paddingTop: 5 },
-  progressFooterContainer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
-  progressFooterText: { fontSize: 12, minWidth: 80, textAlign: 'center' },
-  progressFooterBar: { flex: 1, height: 3, backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: 1.5 },
-  progressFooterFill: { height: '100%', borderRadius: 1.5 },
-  serviceSelectorContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, height: 25 },
-  serviceButton: { paddingVertical: 4, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1.5, borderColor: 'transparent' },
-  serviceButtonActive: { borderColor: '#3498db', backgroundColor: 'rgba(52, 152, 219, 0.1)' },
-  serviceButtonText: { fontSize: 12, fontWeight: '500' },
-  settings: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  fontSetting: { fontSize: 18, fontWeight: 'bold' },
-  themeButton: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: 'transparent' },
-  themeButtonActive: { borderColor: '#3498db' },
-  themeCircle: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)' },
-  navButtonLeft: { position: 'absolute', left: 10, bottom: 45, flexDirection: 'row', alignItems: 'center' },
-  navButtonRight: { position: 'absolute', right: 10, bottom: 45, flexDirection: 'row', alignItems: 'center' },
   navText: { fontSize: 16 },
   phraseTranslateButton: {
     position: 'absolute',
