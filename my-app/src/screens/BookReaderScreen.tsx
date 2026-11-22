@@ -20,7 +20,7 @@ import * as Speech from 'expo-speech';
 import BottomSheet from '@gorhom/bottom-sheet';
 
 import { apiRequest } from '../services/apiService';
-import TranslationBottomSheet, { TranslationResult, WordAnalysis, ChunkTranslationState, ThemeConfig } from '../components/TranslationBottomSheet';
+import TranslationBottomSheet, { TranslationResult, TextAnalysis, ChunkTranslationState, ThemeConfig } from '../components/TranslationBottomSheet';
 import { processTextToStructuredChunks } from '../utils/textProcessor';
 import { normalizeWord } from '../utils/normalizeWord';
 import BookPage from '../components/BookPage';
@@ -103,9 +103,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const lineHeight = useMemo(() => fontSize * 1.6, [fontSize]);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
   const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null);
-  const [wordAnalysis, setWordAnalysis] = useState<WordAnalysis | null>(null);
-  const [isLoadingWordAnalysis, setIsLoadingWordAnalysis] = useState<boolean>(false);
-  const [wordAnalysisError, setWordAnalysisError] = useState<string | null>(null);
+  const [textAnalysis, setTextAnalysis] = useState<TextAnalysis | null>(null);
+  const [isLoadingAnalysis, setIsLoadingAnalysis] = useState<boolean>(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [chunkTranslations, setChunkTranslations] = useState<Record<number, ChunkTranslationState>>({});
   const [translationService, setTranslationService] = useState<'microsoft' | 'deepl' | 'deepseek'>('deepseek');
   const [speakingIdentifier, setSpeakingIdentifier] = useState<string | null>(null);
@@ -124,6 +124,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const progressToSaveRef = useRef<{ order: number; page: number }>({ order: currentOrder, page: currentPage });
   const settingsDebounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstOpenRef = useRef<boolean>(true);
+  const analysisRequestVersionRef = useRef<number>(0);
+  const analysisRequestInFlightRef = useRef<boolean>(false);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -154,6 +156,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
     return () => {
       Speech.stop();
+      analysisRequestVersionRef.current += 1;
+      analysisRequestInFlightRef.current = false;
       if (settingsDebounceTimeoutRef.current) {
         clearTimeout(settingsDebounceTimeoutRef.current);
       }
@@ -515,10 +519,12 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
       bottomSheetRef.current?.expand();
       setIsTranslating(true);
+      analysisRequestVersionRef.current += 1;
+      analysisRequestInFlightRef.current = false;
       setTranslationResult(null);
-      setWordAnalysis(null);
-      setWordAnalysisError(null);
-      setIsLoadingWordAnalysis(false);
+      setTextAnalysis(null);
+      setAnalysisError(null);
+      setIsLoadingAnalysis(false);
 
       try {
         const result = (await apiRequest('/translations/', 'POST', {
@@ -549,10 +555,12 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     }
 
     setIsTranslating(true);
+    analysisRequestVersionRef.current += 1;
+    analysisRequestInFlightRef.current = false;
     setTranslationResult(null);
-    setWordAnalysis(null);
-    setWordAnalysisError(null);
-    setIsLoadingWordAnalysis(false);
+    setTextAnalysis(null);
+    setAnalysisError(null);
+    setIsLoadingAnalysis(false);
     bottomSheetRef.current?.expand();
 
     try {
@@ -576,39 +584,54 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     }
   }, [phraseSelection, bookId, translationService]);
 
-  const loadWordAnalysis = useCallback(async () => {
+  const loadTextAnalysis = useCallback(async () => {
     const translationId = translationResult?.id;
 
     if (!translationId) {
-      setWordAnalysisError('Translation ID is unavailable.');
+      setAnalysisError('Translation ID is unavailable.');
       return;
     }
 
-    if (wordAnalysis || isLoadingWordAnalysis) {
+    if (textAnalysis || analysisRequestInFlightRef.current) {
       return;
     }
 
-    setIsLoadingWordAnalysis(true);
-    setWordAnalysisError(null);
+    const requestVersion = ++analysisRequestVersionRef.current;
+    analysisRequestInFlightRef.current = true;
+
+    setIsLoadingAnalysis(true);
+    setAnalysisError(null);
 
     try {
       const result = (await apiRequest(
         `/translations/${translationId}/word-analysis/`,
         'POST',
         {}
-      )) as WordAnalysis;
+      )) as TextAnalysis;
 
-      setWordAnalysis(result);
+      if (requestVersion !== analysisRequestVersionRef.current) return;
+
+      if (!result || !result.kind || !result.data) {
+        throw new Error('Invalid text analysis response.');
+      }
+
+      setTextAnalysis(result);
     } catch (e: any) {
-      setWordAnalysisError(
+      if (requestVersion !== analysisRequestVersionRef.current) return;
+
+      setAnalysisError(
         e?.response?.data?.error ||
           e?.response?.data?.detail ||
-          'Failed to load word analysis.'
+          e?.message ||
+          'Failed to load text analysis.'
       );
     } finally {
-      setIsLoadingWordAnalysis(false);
+      if (requestVersion === analysisRequestVersionRef.current) {
+        analysisRequestInFlightRef.current = false;
+        setIsLoadingAnalysis(false);
+      }
     }
-  }, [translationResult, wordAnalysis, isLoadingWordAnalysis]);
+  }, [translationResult, textAnalysis]);
 
   const handleChunkTranslate = useCallback(
     async (chunk: StructuredItem) => {
@@ -912,10 +935,10 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         bottomSheetRef={bottomSheetRef}
         isTranslating={isTranslating}
         translationResult={translationResult}
-        wordAnalysis={wordAnalysis}
-        isLoadingWordAnalysis={isLoadingWordAnalysis}
-        wordAnalysisError={wordAnalysisError}
-        onLoadWordAnalysis={loadWordAnalysis}
+        textAnalysis={textAnalysis}
+        isLoadingAnalysis={isLoadingAnalysis}
+        analysisError={analysisError}
+        onLoadAnalysis={loadTextAnalysis}
         theme={currentTheme}
         onChange={handleSheetChanges}
         onSpeak={handleSpeak}

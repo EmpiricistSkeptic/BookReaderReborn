@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   View, Text, StyleSheet, Animated, TouchableOpacity, TextInput, ScrollView, ActivityIndicator, Modal,
 } from "react-native";
-import type { StyleProp, TextStyle, NativeSyntheticEvent, TextLayoutEventData } from "react-native";
+import type { StyleProp, TextStyle, TextLayoutEvent } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -16,17 +16,86 @@ import { useAppAlert } from "../components/AppAlert";
 // TYPES
 // ============================================================
 
-export interface WordAnalysis {
-  id: number;
-  lemma: string;
-  ipa: string;
-  part_of_speech: string;
-  grammar: Record<string, string | number | null>;
-  explanation: string;
-  synonyms: string[];
-  examples: { source: string; translation: string }[];
-  etymology: string | null;
+interface AnalysisExample {
+  source: string;
+  translation: string;
 }
+
+interface WordAnalysisData {
+  lemma: string;
+  ipa?: string;
+  part_of_speech?: string;
+  grammar?: Record<string, string | number | null>;
+  explanation?: string;
+  synonyms?: string[];
+  examples?: AnalysisExample[];
+  etymology?: string | null;
+}
+
+type FullExpressionType =
+  | "phrasal_verb"
+  | "idiom"
+  | "collocation"
+  | "fixed_expression"
+  | "other";
+
+interface FullExpressionAnalysisData {
+  expression_type: FullExpressionType;
+  meaning: string;
+  literal_translation?: string | null;
+  style?: string | null;
+  synonyms?: string[];
+  examples?: AnalysisExample[];
+  notes?: string | null;
+}
+
+interface FreeCombinationAnalysisData {
+  expression_type: "free_combination";
+  status: "no_special_expression";
+}
+
+type ExpressionAnalysisData =
+  | FullExpressionAnalysisData
+  | FreeCombinationAnalysisData;
+
+interface SentenceAnalysisData {
+  structure: string;
+  breakdown: {
+    text: string;
+    role: string;
+    note?: string;
+  }[];
+  key_expressions: {
+    text: string;
+    meaning: string;
+    expression_type?: string | null;
+  }[];
+  grammar_points: {
+    title: string;
+    explanation: string;
+  }[];
+  translation_notes?: string | null;
+}
+
+interface WordAnalysisRecordBase {
+  id: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type WordAnalysis =
+  | (WordAnalysisRecordBase & {
+      kind: "word";
+      data: WordAnalysisData;
+    })
+  | (WordAnalysisRecordBase & {
+      kind: "expression";
+      data: ExpressionAnalysisData;
+    })
+  | (WordAnalysisRecordBase & {
+      kind: "sentence";
+      data: SentenceAnalysisData;
+    });
 
 export interface TranslationEntry {
   id: number;
@@ -186,7 +255,7 @@ const ExpandableText: React.FC<ExpandableTextProps> = React.memo(({ text, style,
   const [showToggle, setShowToggle] = useState(false);
 
   const handleTextLayout = useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+    (event: TextLayoutEvent) => {
       const shouldShowToggle = event.nativeEvent.lines.length > maxLines;
       setShowToggle((previous) => (previous === shouldShowToggle ? previous : shouldShowToggle));
     },
@@ -442,10 +511,10 @@ export default function DictionaryScreen() {
         return next;
       });
     } catch (err: any) {
-      console.error("Failed to analyze word:", err);
+      console.error("Failed to analyze text:", err);
       showAppAlert({
         title: "Analysis Error",
-        message: err?.message || "Could not analyze this word.",
+        message: err?.message || "Could not analyze this text.",
         type: "error",
       });
     } finally {
@@ -768,7 +837,7 @@ export default function DictionaryScreen() {
               </View>
 
               {/* ANALYSIS */}
-              <Text style={[styles.filterSectionTitle, { marginTop: 22 }]}>Word analysis</Text>
+              <Text style={[styles.filterSectionTitle, { marginTop: 22 }]}>Text analysis</Text>
 
               <View style={styles.filterGrid}>
                 {(Object.entries(ANALYSIS_LABELS) as [AnalysisFilter, string][]).map(([value, label]) => (
@@ -816,8 +885,9 @@ const WordCard: React.FC<WordCardProps> = React.memo(
     }, [fadeAnim, slideAnim]);
 
     const analysis = item.word_analysis;
+    const wordData = analysis?.kind === "word" ? analysis.data : null;
     const analyzedWord = item.original_text.trim();
-    const baseForm = analysis?.lemma?.trim() ?? "";
+    const baseForm = wordData?.lemma?.trim() ?? "";
 
     const hasDistinctBaseForm =
       !!analyzedWord &&
@@ -828,8 +898,10 @@ const WordCard: React.FC<WordCardProps> = React.memo(
     const targetName = getLanguageName(item.target_language, item.target_language_name);
     const serviceName = getServiceName(item.translator_service, item.service_name);
 
-    const grammarEntries = analysis
-      ? Object.entries(analysis.grammar || {}).filter(([, value]) => value !== null && value !== "")
+    const grammarEntries = wordData
+      ? Object.entries(wordData.grammar ?? {}).filter(
+          ([, value]) => value !== null && value !== "" && value !== undefined
+        )
       : [];
 
     return (
@@ -914,7 +986,7 @@ const WordCard: React.FC<WordCardProps> = React.memo(
               <View style={styles.analysisActionRow}>
                 <View style={styles.notAnalyzedBlock}>
                   <Ionicons name="analytics-outline" size={17} color="rgba(185,208,233,0.42)" />
-                  <Text style={styles.notAnalyzedText}>Word analysis not generated</Text>
+                  <Text style={styles.notAnalyzedText}>Text analysis not generated</Text>
                 </View>
 
                 <TouchableOpacity style={styles.analyzeButton} onPress={onAnalyze} disabled={isAnalyzing}>
@@ -945,85 +1017,274 @@ const WordCard: React.FC<WordCardProps> = React.memo(
             {/* FULL ANALYSIS */}
             {analysis && expanded && (
               <View style={styles.analysisContainer}>
-                {/* WORD HEADER */}
-                <View style={styles.analysisHeader}>
-                  <Text style={styles.analysisFormLabel}>ANALYZED FORM</Text>
+                {/* WORD ANALYSIS */}
+                {analysis.kind === "word" && (
+                  <>
+                    <View style={styles.analysisHeader}>
+                      <Text style={styles.analysisFormLabel}>ANALYZED FORM</Text>
 
-                  <Text style={styles.analysisLemma}>
-                    {analyzedWord || analysis.lemma}
-                  </Text>
+                      <Text style={styles.analysisLemma}>
+                        {analyzedWord || analysis.data.lemma}
+                      </Text>
 
-                  {analysis.ipa ? (
-                    <Text style={styles.analysisIpa}>{analysis.ipa}</Text>
-                  ) : null}
+                      {analysis.data.ipa ? (
+                        <Text style={styles.analysisIpa}>{analysis.data.ipa}</Text>
+                      ) : null}
 
-                  {hasDistinctBaseForm && (
-                    <View style={styles.analysisBaseFormContainer}>
-                      <Text style={styles.analysisFormLabel}>BASE FORM</Text>
-                      <Text style={styles.analysisBaseForm}>{baseForm}</Text>
-                    </View>
-                  )}
-
-                  {analysis.part_of_speech ? (
-                    <View style={styles.posBadge}>
-                      <Text style={styles.posBadgeText}>{analysis.part_of_speech}</Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                {/* GRAMMAR */}
-                {grammarEntries.length > 0 && (
-                  <View style={styles.analysisSection}>
-                    <Text style={styles.analysisSectionTitle}>Grammar</Text>
-
-                    <View style={styles.grammarBox}>
-                      {grammarEntries.map(([key, value]) => (
-                        <View key={key} style={styles.grammarRow}>
-                          <Text style={styles.grammarKey}>{formatGrammarKey(key)}</Text>
-                          <Text style={styles.grammarValue}>{String(value)}</Text>
+                      {hasDistinctBaseForm && (
+                        <View style={styles.analysisBaseFormContainer}>
+                          <Text style={styles.analysisFormLabel}>BASE FORM</Text>
+                          <Text style={styles.analysisBaseForm}>{baseForm}</Text>
                         </View>
-                      ))}
+                      )}
+
+                      {analysis.data.part_of_speech ? (
+                        <View style={styles.posBadge}>
+                          <Text style={styles.posBadgeText}>
+                            {analysis.data.part_of_speech}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  </View>
+
+                    {grammarEntries.length > 0 && (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Grammar</Text>
+
+                        <View style={styles.grammarBox}>
+                          {grammarEntries.map(([key, value]) => (
+                            <View key={key} style={styles.grammarRow}>
+                              <Text style={styles.grammarKey}>{formatGrammarKey(key)}</Text>
+                              <Text style={styles.grammarValue}>{String(value)}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+
+                    {analysis.data.explanation ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Explanation</Text>
+                        <Text style={styles.analysisBodyText}>
+                          {analysis.data.explanation}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {analysis.data.synonyms && analysis.data.synonyms.length > 0 ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Synonyms</Text>
+                        <Text style={styles.analysisBodyText}>
+                          {analysis.data.synonyms.join("  •  ")}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {analysis.data.examples && analysis.data.examples.length > 0 ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Examples</Text>
+
+                        {analysis.data.examples.map((example, index) => (
+                          <View
+                            key={`${example.source}-${index}`}
+                            style={styles.exampleBox}
+                          >
+                            <Text style={styles.exampleSource}>{example.source}</Text>
+                            <Text style={styles.exampleTranslation}>
+                              {example.translation}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    {analysis.data.etymology ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Etymology</Text>
+                        <Text style={styles.analysisBodyText}>
+                          {analysis.data.etymology}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </>
                 )}
 
-                {/* EXPLANATION */}
-                {analysis.explanation ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={styles.analysisSectionTitle}>Explanation</Text>
-                    <Text style={styles.analysisBodyText}>{analysis.explanation}</Text>
-                  </View>
-                ) : null}
+                {/* EXPRESSION ANALYSIS */}
+                {analysis.kind === "expression" && (
+                  <>
+                    <View style={styles.analysisHeader}>
+                      <Text style={styles.analysisFormLabel}>EXPRESSION TYPE</Text>
+                      <Text style={styles.analysisLemma}>
+                        {analysis.data.expression_type.replace(/_/g, " ")}
+                      </Text>
 
-                {/* SYNONYMS */}
-                {Array.isArray(analysis.synonyms) && analysis.synonyms.length > 0 ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={styles.analysisSectionTitle}>Synonyms</Text>
-                    <Text style={styles.analysisBodyText}>{analysis.synonyms.join("  •  ")}</Text>
-                  </View>
-                ) : null}
+                      {analysis.data.expression_type !== "free_combination" &&
+                      analysis.data.style ? (
+                        <View style={styles.posBadge}>
+                          <Text style={styles.posBadgeText}>
+                            {analysis.data.style}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
 
-                {/* EXAMPLES */}
-                {Array.isArray(analysis.examples) && analysis.examples.length > 0 ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={styles.analysisSectionTitle}>Examples</Text>
-
-                    {analysis.examples.map((example, index) => (
-                      <View key={`${example.source}-${index}`} style={styles.exampleBox}>
-                        <Text style={styles.exampleSource}>{example.source}</Text>
-                        <Text style={styles.exampleTranslation}>{example.translation}</Text>
+                    {analysis.data.expression_type === "free_combination" ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Analysis</Text>
+                        <Text style={styles.analysisBodyText}>
+                          This is a regular word combination, not a fixed expression or idiom.
+                        </Text>
                       </View>
-                    ))}
-                  </View>
-                ) : null}
+                    ) : (
+                      <>
+                        <View style={styles.analysisSection}>
+                          <Text style={styles.analysisSectionTitle}>Meaning</Text>
+                          <Text style={styles.analysisBodyText}>
+                            {analysis.data.meaning}
+                          </Text>
+                        </View>
 
-                {/* ETYMOLOGY */}
-                {analysis.etymology ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={styles.analysisSectionTitle}>Etymology</Text>
-                    <Text style={styles.analysisBodyText}>{analysis.etymology}</Text>
-                  </View>
-                ) : null}
+                        {analysis.data.literal_translation ? (
+                          <View style={styles.analysisSection}>
+                            <Text style={styles.analysisSectionTitle}>
+                              Literal translation
+                            </Text>
+                            <Text style={styles.analysisBodyText}>
+                              {analysis.data.literal_translation}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {analysis.data.synonyms && analysis.data.synonyms.length > 0 ? (
+                          <View style={styles.analysisSection}>
+                            <Text style={styles.analysisSectionTitle}>
+                              Similar expressions
+                            </Text>
+                            <Text style={styles.analysisBodyText}>
+                              {analysis.data.synonyms.join("  •  ")}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {analysis.data.examples && analysis.data.examples.length > 0 ? (
+                          <View style={styles.analysisSection}>
+                            <Text style={styles.analysisSectionTitle}>Examples</Text>
+
+                            {analysis.data.examples.map((example, index) => (
+                              <View
+                                key={`${example.source}-${index}`}
+                                style={styles.exampleBox}
+                              >
+                                <Text style={styles.exampleSource}>
+                                  {example.source}
+                                </Text>
+                                <Text style={styles.exampleTranslation}>
+                                  {example.translation}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        ) : null}
+
+                        {analysis.data.notes ? (
+                          <View style={styles.analysisSection}>
+                            <Text style={styles.analysisSectionTitle}>Notes</Text>
+                            <Text style={styles.analysisBodyText}>
+                              {analysis.data.notes}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {/* SENTENCE ANALYSIS */}
+                {analysis.kind === "sentence" && (
+                  <>
+                    {analysis.data.structure ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Sentence structure</Text>
+                        <Text style={styles.analysisBodyText}>
+                          {analysis.data.structure}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {analysis.data.breakdown.length > 0 ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Breakdown</Text>
+
+                        {analysis.data.breakdown.map((part, index) => (
+                          <View
+                            key={`${part.text}-${index}`}
+                            style={styles.exampleBox}
+                          >
+                            <Text style={styles.exampleSource}>{part.text}</Text>
+                            <View style={styles.posBadge}>
+                              <Text style={styles.posBadgeText}>{part.role}</Text>
+                            </View>
+                            {part.note ? (
+                              <Text style={styles.analysisBodyText}>{part.note}</Text>
+                            ) : null}
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    {analysis.data.key_expressions.length > 0 ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Key expressions</Text>
+
+                        {analysis.data.key_expressions.map((expression, index) => (
+                          <View
+                            key={`${expression.text}-${index}`}
+                            style={styles.exampleBox}
+                          >
+                            <Text style={styles.exampleSource}>{expression.text}</Text>
+                            <Text style={styles.analysisBodyText}>
+                              {expression.meaning}
+                            </Text>
+                            {expression.expression_type ? (
+                              <Text style={styles.exampleTranslation}>
+                                {expression.expression_type.replace(/_/g, " ")}
+                              </Text>
+                            ) : null}
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    {analysis.data.grammar_points.length > 0 ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>Grammar points</Text>
+
+                        {analysis.data.grammar_points.map((point, index) => (
+                          <View
+                            key={`${point.title}-${index}`}
+                            style={styles.exampleBox}
+                          >
+                            <Text style={styles.exampleSource}>{point.title}</Text>
+                            <Text style={styles.analysisBodyText}>
+                              {point.explanation}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    {analysis.data.translation_notes ? (
+                      <View style={styles.analysisSection}>
+                        <Text style={styles.analysisSectionTitle}>
+                          Translation notes
+                        </Text>
+                        <Text style={styles.analysisBodyText}>
+                          {analysis.data.translation_notes}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </>
+                )}
 
                 {/* SERVICE */}
                 <View style={styles.analysisFooter}>

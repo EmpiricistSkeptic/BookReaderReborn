@@ -15,8 +15,12 @@ import { TouchableOpacity } from 'react-native-gesture-handler';
 
 import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 
+import WordAnalysisCard from './WordAnalysisCard';
+import ExpressionAnalysisCard from './ExpressionAnalysisCard';
+import SentenceAnalysisCard from './SentenceAnalysisCard';
+import type { TextAnalysisResponse, TranslationResult } from './text-analysis.types';
 // ============================================================
-// INTERFACES
+// SHARED TYPES
 // ============================================================
 
 export interface ThemeConfig {
@@ -28,30 +32,12 @@ export interface ThemeConfig {
   ui_bg: string;
 }
 
-export interface TranslationResult {
-  id?: number;
-  original_text?: string;
-  translated_text?: string;
-  alternatives?: string[];
-  service?: string;
-  error?: string;
-  [key: string]: any;
-}
+export type TextAnalysis = TextAnalysisResponse;
+export type { TranslationResult };
 
-export interface WordAnalysis {
-  id: number;
-  lemma: string;
-  ipa: string;
-  part_of_speech: string;
-  grammar: Record<string, string | number | null>;
-  explanation: string;
-  synonyms: string[];
-  examples: {
-    source: string;
-    translation: string;
-  }[];
-  etymology: string | null;
-}
+// ============================================================
+// INTERFACES
+// ============================================================
 
 export interface ChunkTranslationState {
   isTranslating: boolean;
@@ -64,10 +50,10 @@ interface TranslationBottomSheetProps {
   isTranslating: boolean;
   translationResult: TranslationResult | null;
 
-  wordAnalysis: WordAnalysis | null;
-  isLoadingWordAnalysis: boolean;
-  wordAnalysisError: string | null;
-  onLoadWordAnalysis: () => void;
+  textAnalysis: TextAnalysisResponse | null;
+  isLoadingAnalysis: boolean;
+  analysisError: string | null;
+  onLoadAnalysis: () => void;
 
   theme: ThemeConfig;
   onChange: (index: number) => void;
@@ -89,10 +75,10 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
   bottomSheetRef,
   isTranslating,
   translationResult,
-  wordAnalysis,
-  isLoadingWordAnalysis,
-  wordAnalysisError,
-  onLoadWordAnalysis,
+  textAnalysis,
+  isLoadingAnalysis,
+  analysisError,
+  onLoadAnalysis,
   theme,
   onChange,
   onSpeak,
@@ -116,7 +102,7 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
     }).start();
 
     if (page === 1) {
-      onLoadWordAnalysis();
+      onLoadAnalysis();
     }
   };
 
@@ -131,15 +117,16 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
     setCurrentPage(0);
   }, [translationResult?.id, transition]);
 
+  const alternatives = translationResult?.alternatives;
   const hasAlternatives =
-    translationResult &&
-    !translationResult.error &&
-    Array.isArray(translationResult.alternatives) &&
-    translationResult.alternatives.length > 0;
+    !translationResult?.error &&
+    Array.isArray(alternatives) &&
+    alternatives.length > 0;
 
-  // Фраза: в оригинале есть пробел
   const originalText = translationResult?.original_text ?? '';
-  const isPhrase = /\s/.test(originalText.trim());
+  const isPhrase =
+    translationResult?.selection_form === 'multi_token' ||
+    translationResult?.selection_form === 'unknown';
 
   const cardStyle: ViewStyle = {
     backgroundColor: theme.bg[0],
@@ -173,14 +160,6 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
       bookLanguage
     );
   
-  const analyzedWord = originalText.trim();
-  const baseForm = wordAnalysis?.lemma?.trim();
-
-  const hasDistinctBaseForm =
-    !!analyzedWord &&
-    !!baseForm &&
-    analyzedWord.toLowerCase() !== baseForm.toLowerCase();
-
   return (
     <BottomSheet
       ref={bottomSheetRef}
@@ -374,7 +353,7 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
                       <Text
                         style={[styles.alternativesText, { color: theme.text }]}
                       >
-                        {translationResult.alternatives.join('  •  ')}
+                        {alternatives?.join('  •  ')}
                       </Text>
                     </View>
                   ) : null}
@@ -388,189 +367,55 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
           </Animated.View>
         </BottomSheetScrollView>
       ) : (
-        // ====================== WORD ANALYSIS ======================
+        // ====================== TEXT ANALYSIS ======================
         <BottomSheetScrollView
           style={styles.pageScroll}
           contentContainerStyle={styles.pageContent}
           showsVerticalScrollIndicator={false}
         >
           <Animated.View style={[styles.animatedContent, animatedContentStyle]}>
-            {isLoadingWordAnalysis ? (
+            {isLoadingAnalysis ? (
               <View style={styles.analysisLoading}>
                 <ActivityIndicator size="large" color={theme.tint} />
                 <Text style={[styles.loadingText, { color: theme.disabled }]}>
-                  Analyzing word...
+                  Analyzing text...
                 </Text>
               </View>
-            ) : wordAnalysisError ? (
+            ) : analysisError ? (
               <View style={styles.analysisError}>
                 <Text style={[styles.errorText, { color: '#e74c3c' }]}>
-                  {wordAnalysisError}
+                  {analysisError}
                 </Text>
 
                 <TouchableOpacity
                   activeOpacity={0.8}
                   style={[styles.retryButton, { borderColor: theme.tint }]}
-                  onPress={onLoadWordAnalysis}
+                  onPress={onLoadAnalysis}
                 >
                   <Text style={[styles.retryButtonText, { color: theme.tint }]}>
                     Retry
                   </Text>
                 </TouchableOpacity>
               </View>
-            ) : wordAnalysis ? (
-              <>
-                <View style={[styles.card, cardStyle]}>
-                  {analyzedWord ? (
-                    <Text style={[styles.formLabel, { color: theme.disabled }]}>
-                      ANALYZED FORM
-                    </Text>
-                  ) : null}
-
-                  <Text
-                    style={[
-                      styles.analysisWord,
-                      (analyzedWord || wordAnalysis.lemma).length > 20 && { fontSize: 20 },
-                      { color: theme.tint },
-                    ]}
-                  >
-                    {analyzedWord || wordAnalysis.lemma}
-                  </Text>
-
-                  {wordAnalysis.ipa ? (
-                    <Text style={[styles.ipaText, { color: theme.disabled }]}>
-                      {wordAnalysis.ipa}
-                    </Text>
-                  ) : null}
-
-                  {hasDistinctBaseForm ? (
-                    <View style={styles.baseFormContainer}>
-                      <Text style={[styles.formLabel, { color: theme.disabled }]}>
-                        BASE FORM
-                      </Text>
-
-                      <Text style={[styles.baseFormWord, { color: theme.tint }]}>
-                        {wordAnalysis.lemma}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {wordAnalysis.part_of_speech ? (
-                    <Text style={[styles.posText, { color: theme.text }]}>
-                      {wordAnalysis.part_of_speech}
-                    </Text>
-                  ) : null}
-                </View>
-
-                {Object.entries(wordAnalysis.grammar).some(
-                  ([, value]) => value !== null && value !== ''
-                ) ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={[styles.sectionTitle, { color: theme.tint }]}>
-                      Grammar
-                    </Text>
-
-                    {Object.entries(wordAnalysis.grammar)
-                      .filter(([, value]) => value !== null && value !== '')
-                      .map(([key, value]) => (
-                        <View key={key} style={styles.grammarRow}>
-                          <Text
-                            style={[
-                              styles.grammarKey,
-                              { color: theme.disabled },
-                            ]}
-                          >
-                            {key}
-                          </Text>
-
-                          <Text
-                            style={[styles.grammarValue, { color: theme.text }]}
-                          >
-                            {String(value)}
-                          </Text>
-                        </View>
-                      ))}
-                  </View>
-                ) : null}
-
-                {wordAnalysis.explanation ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={[styles.sectionTitle, { color: theme.tint }]}>
-                      Explanation
-                    </Text>
-
-                    <Text
-                      style={[styles.explanationText, { color: theme.text }]}
-                    >
-                      {wordAnalysis.explanation}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {wordAnalysis.synonyms.length > 0 ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={[styles.sectionTitle, { color: theme.tint }]}>
-                      Synonyms
-                    </Text>
-
-                    <Text style={[styles.synonymsText, { color: theme.text }]}>
-                      {wordAnalysis.synonyms.join('  •  ')}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {wordAnalysis.examples.length > 0 ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={[styles.sectionTitle, { color: theme.tint }]}>
-                      Examples
-                    </Text>
-
-                    {wordAnalysis.examples.map((example, index) => (
-                      <View
-                        key={`${example.source}-${index}`}
-                        style={[
-                          styles.exampleCard,
-                          { borderColor: theme.disabled },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.exampleSource, { color: theme.text }]}
-                        >
-                          {example.source}
-                        </Text>
-
-                        <Text
-                          style={[
-                            styles.exampleTranslation,
-                            { color: theme.disabled },
-                          ]}
-                        >
-                          {example.translation}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-
-                {wordAnalysis.etymology ? (
-                  <View style={styles.analysisSection}>
-                    <Text style={[styles.sectionTitle, { color: theme.tint }]}>
-                      Etymology
-                    </Text>
-
-                    <Text
-                      style={[styles.explanationText, { color: theme.text }]}
-                    >
-                      {wordAnalysis.etymology}
-                    </Text>
-                  </View>
-                ) : null}
-              </>
+            ) : textAnalysis?.kind === 'word' ? (
+              <WordAnalysisCard
+                data={textAnalysis.data}
+                selectedText={originalText}
+                theme={theme}
+              />
+            ) : textAnalysis?.kind === 'expression' ? (
+              <ExpressionAnalysisCard data={textAnalysis.data} theme={theme} />
+            ) : textAnalysis?.kind === 'sentence' ? (
+              <SentenceAnalysisCard
+                data={textAnalysis.data}
+                selectedText={originalText}
+                theme={theme}
+              />
             ) : (
               <Text
                 style={[styles.emptyAnalysisText, { color: theme.disabled }]}
               >
-                Tap "Analysis" to load word details.
+                Tap "Analysis" to load text details.
               </Text>
             )}
           </Animated.View>
