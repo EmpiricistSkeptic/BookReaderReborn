@@ -121,6 +121,11 @@ interface PaginatedTranslations {
   count?: number;
 }
 
+interface DictionaryStats {
+  total_count: number;
+  filtered_count: number;
+}
+
 interface TranslationQueryParams {
   search?: string;
   source_language?: string;
@@ -325,6 +330,8 @@ export default function DictionaryScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isMoreLoading, setIsMoreLoading] = useState(false);
   const [nextPageQuery, setNextPageQuery] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const [filteredCount, setFilteredCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   // CARD STATE
@@ -390,7 +397,15 @@ export default function DictionaryScreen() {
           }
         }
 
-        const response = await apiRequest<PaginatedTranslations | TranslationEntry[]>(endpoint, "GET");
+        const [response, stats] = await Promise.all([
+          apiRequest<PaginatedTranslations | TranslationEntry[]>(endpoint, "GET"),
+          isInitial
+            ? apiRequest<DictionaryStats>(`/translations/dictionary-stats/${baseQuery}`, "GET").catch((statsError) => {
+                console.error("Failed to load dictionary counts:", statsError);
+                return null;
+              })
+            : Promise.resolve(null),
+        ]);
 
         // Пока ждали ответ, фильтры сменились — этот ответ устарел
         if (requestId !== requestIdRef.current) return;
@@ -406,6 +421,16 @@ export default function DictionaryScreen() {
         } else {
           newWords = response.results || [];
           next = getNextPageQuery(response.next);
+        }
+
+        if (stats) {
+          setTotalCount(stats.total_count);
+          setFilteredCount(stats.filtered_count);
+        } else if (isInitial && !Array.isArray(response) && typeof response.count === "number") {
+          setFilteredCount(response.count);
+          if (Object.keys(params).length === 0) {
+            setTotalCount(response.count);
+          }
         }
 
         setWords((previous) => {
@@ -548,6 +573,8 @@ export default function DictionaryScreen() {
               await apiRequest(`/translations/${translation.id}/`, "DELETE");
 
               setWords((previous) => previous.filter((item) => item.id !== translation.id));
+              setTotalCount((previous) => Math.max(0, previous - 1));
+              setFilteredCount((previous) => Math.max(0, previous - 1));
 
               setExpandedIds((previous) => {
                 const next = new Set(previous);
@@ -609,6 +636,7 @@ export default function DictionaryScreen() {
     Number(analysisFilter !== "all");
 
   const filterButtonLabel = activeFilterCount > 0 ? `Filters (${activeFilterCount})` : "Filters";
+  const hasActiveDictionaryQuery = Boolean(debouncedQuery.trim()) || activeFilterCount > 0;
 
   return (
     <LinearGradient
@@ -624,6 +652,16 @@ export default function DictionaryScreen() {
         <View style={styles.headerTextBlock}>
           <Text style={styles.title}>Dictionary</Text>
         </View>
+
+        <Text style={styles.dictionaryCount}>
+          {totalCount.toLocaleString()} {totalCount === 1 ? "translation" : "translations"} saved
+        </Text>
+
+        {hasActiveDictionaryQuery ? (
+          <Text style={styles.matchCount}>
+            Showing {filteredCount.toLocaleString()} matching {filteredCount === 1 ? "translation" : "translations"}
+          </Text>
+        ) : null}
 
         <Text style={styles.subtitle}>Your personal English vocabulary</Text>
 
@@ -1382,7 +1420,9 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 4,
   },
-  subtitle: { fontSize: 14, color: "rgba(215,226,240,0.76)", letterSpacing: 0.1 },
+  dictionaryCount: { marginTop: 1, color: "#8EBBEE", fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  matchCount: { marginTop: 3, color: "rgba(211,225,241,0.62)", fontSize: 12, fontWeight: "600" },
+  subtitle: { fontSize: 14, color: "rgba(215,226,240,0.76)", letterSpacing: 0.1, marginTop: 3 },
   subtitleUnderline: { height: 2, width: 48, marginTop: 6, borderRadius: 1, opacity: 0.9 },
 
   // MAIN CONTENT

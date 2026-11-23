@@ -152,6 +152,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const pendingPositionRestoreRef = useRef<ReadingPositionSnapshot | null>(null);
   const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressToSaveRef = useRef<{ order: number; page: number }>({ order: currentOrder, page: currentPage });
+  const totalPagesSyncRef = useRef<{ order: number; promise: Promise<boolean> } | null>(null);
+  const chapterLoadVersionRef = useRef<number>(0);
   const settingsDebounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstOpenRef = useRef<boolean>(true);
   const analysisRequestVersionRef = useRef<number>(0);
@@ -240,6 +242,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
   const fetchChapter = useCallback(
     async (order: number): Promise<boolean> => {
+      chapterLoadVersionRef.current += 1;
       Speech.stop();
       setSpeakingIdentifier(null);
       clearPhraseSelection();
@@ -296,6 +299,13 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const saveProgress = useCallback(
     async (order: number, page: number) => {
       if (!order || !page || page <= 0) return;
+
+      const pendingTotalPagesSync = totalPagesSyncRef.current;
+      if (pendingTotalPagesSync?.order === order) {
+        const totalPagesSaved = await pendingTotalPagesSync.promise;
+        if (!totalPagesSaved) return;
+      }
+
       try {
         await apiRequest(`/books/${bookId}/update_progress/`, 'POST', {
           chapter_order: order,
@@ -394,7 +404,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   useEffect(() => {
     return () => {
       if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
-      saveProgress(progressToSaveRef.current.order, progressToSaveRef.current.page);
+      if (!isInitialChapterLoad.current) {
+        saveProgress(progressToSaveRef.current.order, progressToSaveRef.current.page);
+      }
     };
   }, [saveProgress]);
 
@@ -437,6 +449,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const handlePaginated = useCallback(
     (paginatedPages: Page[]) => {
       const totalPages = paginatedPages.length;
+      const wasInitialChapterLoad = isInitialChapterLoad.current;
+      const chapterLoadVersion = chapterLoadVersionRef.current;
+      const chapterId = chapterData?.chapter?.id;
 
       let targetPageIndex = 0;
 
@@ -458,38 +473,72 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       setPages(paginatedPages);
       setIsPaginating(false);
 
-      if (
-        totalPages > 0 &&
-        chapterData?.chapter?.id &&
-        chapterData.chapter.total_pages !== totalPages
-      ) {
-        apiRequest(
-          `/books/${bookId}/chapters/${chapterData.chapter.id}/update_total_pages/`,
-          'POST',
-          { total_pages: totalPages }
-        ).catch((error) => {
-          console.error('Failed to update total_pages on backend:', error);
-        });
-      }
+      const totalPagesSync =
+        totalPages > 0 && chapterId
+          ? chapterData?.chapter?.total_pages === totalPages
+            ? Promise.resolve(true)
+            : Promise.resolve()
+                .then(() =>
+                  apiRequest(
+                    `/books/${bookId}/chapters/${chapterId}/update_total_pages/`,
+                    'POST',
+                    { total_pages: totalPages }
+                  )
+                )
+                .then(() => true)
+                .catch((error) => {
+                  console.error(
+                    'Failed to update total_pages on backend:',
+                    error
+                  );
+                  return false;
+                })
+          : Promise.resolve(false);
+
+      totalPagesSyncRef.current = {
+        order: currentOrder,
+        promise: totalPagesSync,
+      };
 
       setTimeout(() => {
-        if (!flatListRef.current || totalPages === 0) {
+        if (totalPages === 0) {
           pendingPositionRestoreRef.current = null;
           return;
         }
 
         const safePageIndex = Math.max(0, Math.min(targetPageIndex, totalPages - 1));
 
-        flatListRef.current.scrollToIndex({
-          index: safePageIndex,
-          animated: false,
-        });
+        if (flatListRef.current) {
+          flatListRef.current.scrollToIndex({
+            index: safePageIndex,
+            animated: false,
+          });
+        }
 
-        setCurrentPage(safePageIndex + 1);
+        const pageToSave = safePageIndex + 1;
+        progressToSaveRef.current = {
+          order: currentOrder,
+          page: pageToSave,
+        };
+        setCurrentPage(pageToSave);
 
-        isInitialChapterLoad.current = false;
         isFirstOpenRef.current = false;
         pendingPositionRestoreRef.current = null;
+
+        if (wasInitialChapterLoad) {
+          void totalPagesSync.then(async (totalPagesSaved) => {
+            if (!totalPagesSaved) return;
+            if (chapterLoadVersion !== chapterLoadVersionRef.current) return;
+            if (progressToSaveRef.current.order !== currentOrder) return;
+
+            isInitialChapterLoad.current = false;
+
+            const latestProgress = progressToSaveRef.current;
+            if (latestProgress.order === currentOrder) {
+              await saveProgress(latestProgress.order, latestProgress.page);
+            }
+          });
+        }
       }, 50);
     },
     [
@@ -500,6 +549,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       bookId,
       chapterData,
       findRestoredPageIndex,
+      saveProgress,
     ]
   );
 
@@ -743,15 +793,17 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     async (newChapterOrder: number) => {
       if (loading) return;
 
-      // Фиксируем место в старой главе
-      await saveProgress(currentOrder, currentPage);
-
-      const loaded = await fetchChapter(newChapterOrder);
-
-      // Новая глава открыта: это уже прогресс, даже если ничего не листали
-      if (loaded) {
-        saveProgress(newChapterOrder, 1);
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+        debounceTimeoutRef.current = null;
       }
+
+      // Сохраняем прогресс старой главы, если её пагинация завершена.
+      if (!isInitialChapterLoad.current) {
+        await saveProgress(currentOrder, currentPage);
+      }
+
+      await fetchChapter(newChapterOrder);
     },
     [loading, currentOrder, currentPage, fetchChapter, saveProgress]
   );
