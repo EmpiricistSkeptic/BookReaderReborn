@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "BookLingo",
@@ -41,7 +42,15 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "react-native-nitro-auth",
+        {
+          "android": {
+            "googleClientId": "810125388845-8h7497k526cp1nh6nmnht7us0l6ofgf1.apps.googleusercontent.com"
+          }
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": true
