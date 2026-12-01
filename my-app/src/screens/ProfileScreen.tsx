@@ -16,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { AuthContext } from '../contexts/AuthContext';
 import { apiRequest } from '../services/apiService';
+import { linkGoogleAccount } from '../services/authService';
 import { useAppAlert } from '../components/AppAlert';
 
 const { width } = Dimensions.get('window');
@@ -89,6 +90,7 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [updating, setUpdating] = useState<boolean>(false);
+  const [linkingGoogle, setLinkingGoogle] = useState<boolean>(false);
   const [showLanguageModal, setShowLanguageModal] = useState<boolean>(false);
   const [showLevelModal, setShowLevelModal] = useState<boolean>(false);
   const [modalType, setModalType] = useState<ModalType>('');
@@ -163,6 +165,45 @@ export default function ProfileScreen() {
       });
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const handleConnectGoogle = async () => {
+    if (linkingGoogle || updating || profile?.is_google_user) {
+      return;
+    }
+
+    setLinkingGoogle(true);
+
+    try {
+      await linkGoogleAccount();
+
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              is_google_user: true,
+            }
+          : prev
+      );
+
+      showAppAlert({
+        title: 'Success',
+        message: 'Your Google account has been connected successfully.',
+        type: 'success',
+      });
+    } catch (error) {
+      console.error('Error connecting Google account:', error);
+
+      showAppAlert({
+        title: 'Google connection failed',
+        message: error instanceof Error
+          ? error.message
+          : 'Unknown error.',
+        type: 'error',
+      });
+    } finally {
+      setLinkingGoogle(false);
     }
   };
 
@@ -387,17 +428,47 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {profile?.is_google_user && (
-            <View style={styles.settingItem}>
-              <View style={styles.settingIcon}>
-                <Ionicons name="logo-google" size={22} color="#AFC9E6" />
-              </View>
-              <View style={styles.settingContent}>
-                <Text style={styles.settingLabel}>Google account</Text>
-                <Text style={styles.settingValue}>Connected</Text>
-              </View>
+          <View style={styles.settingItem}>
+            <View style={styles.settingIcon}>
+              <Ionicons name="logo-google" size={22} color="#AFC9E6" />
             </View>
-          )}
+
+            <View style={styles.settingContent}>
+              <Text style={styles.settingLabel}>Google account</Text>
+
+              <Text
+                style={[
+                  styles.settingValue,
+                  profile?.is_google_user && styles.googleConnectedText,
+                ]}
+              >
+                {profile?.is_google_user ? 'Connected' : 'Not connected'}
+              </Text>
+            </View>
+
+            {!profile?.is_google_user && (
+              <TouchableOpacity
+                style={[
+                  styles.googleConnectButton,
+                  linkingGoogle && styles.disabledButton,
+                ]}
+                onPress={handleConnectGoogle}
+                disabled={linkingGoogle || updating}
+                activeOpacity={0.85}
+              >
+                {linkingGoogle ? (
+                  <ActivityIndicator size="small" color="#F4F8FF" />
+                ) : (
+                  <>
+                    <Ionicons name="link-outline" size={15} color="#F4F8FF" />
+                    <Text style={styles.googleConnectButtonText}>
+                      Connect
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         {/* Sign Out Button */}
@@ -1060,5 +1131,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: 'rgba(220,235,250,0.66)',
     flexShrink: 1,
+  },
+    googleConnectedText: {
+    color: '#7FCF9A',
+    fontWeight: '600',
+  },
+
+  googleConnectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#355F8F',
+    borderRadius: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    marginLeft: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(220,235,250,0.16)',
+  },
+
+  googleConnectButtonText: {
+    color: '#F4F8FF',
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 6,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
 });

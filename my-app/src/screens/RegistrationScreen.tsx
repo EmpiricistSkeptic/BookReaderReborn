@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useContext } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -34,7 +34,7 @@ interface RegisterForm {
 export default function RegisterScreen({
   navigation,
 }: Props) {
-  const { signUp } = useAuth();
+  const { signUp, signInWithGoogle } = useAuth();
   const { showAppAlert, appAlert } = useAppAlert();
 
   const [formData, setFormData] = useState<RegisterForm>({
@@ -44,6 +44,9 @@ export default function RegisterScreen({
   });
 
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const isBusy = loading || googleLoading;
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -95,6 +98,24 @@ export default function RegisterScreen({
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleRegister = async () => {
+    setGoogleLoading(true);
+
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      showAppAlert({
+        title: "Google sign-in failed",
+        message: error instanceof Error
+          ? error.message
+          : "Unknown error.",
+        type: "error",
+      });
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -182,11 +203,10 @@ export default function RegisterScreen({
           <TouchableOpacity
             style={[
               styles.primaryButton,
-              loading &&
-                styles.disabledButton,
+              isBusy && styles.disabledButton,
             ]}
             onPress={handleRegister}
-            disabled={loading}
+            disabled={isBusy}
             activeOpacity={0.85}
           >
             {loading ? (
@@ -211,12 +231,46 @@ export default function RegisterScreen({
             )}
           </TouchableOpacity>
 
+          <View style={styles.separator}>
+            <View style={styles.separatorLine} />
+
+            <Text style={styles.separatorText}>
+              OR
+            </Text>
+
+            <View style={styles.separatorLine} />
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.googleButton,
+              isBusy && styles.disabledButton,
+            ]}
+            onPress={handleGoogleRegister}
+            disabled={isBusy}
+            activeOpacity={0.85}
+          >
+            {googleLoading ? (
+              <ActivityIndicator color="#10243A" />
+            ) : (
+              <>
+                <Text style={styles.googleButtonIcon}>
+                  G
+                </Text>
+
+                <Text style={styles.googleButtonText}>
+                  Continue with Google
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.secondaryButton}
             onPress={() =>
               navigation.navigate("Login")
             }
-            disabled={loading}
+            disabled={isBusy}
             activeOpacity={0.8}
           >
             <Text
@@ -378,6 +432,51 @@ const styles = StyleSheet.create({
 
   disabledButton: {
     opacity: 0.6,
+  },
+
+  separator: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 22,
+    marginBottom: 18,
+  },
+
+  separatorLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "rgba(220,235,250,0.2)",
+  },
+
+  separatorText: {
+    color: "rgba(220,235,250,0.5)",
+    fontSize: 12,
+    fontWeight: "600",
+    marginHorizontal: 14,
+    letterSpacing: 1,
+  },
+
+  googleButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F4F8FF",
+    borderRadius: 30,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: "rgba(220,235,250,0.3)",
+  },
+
+  googleButtonIcon: {
+    color: "#4285F4",
+    fontSize: 19,
+    fontWeight: "800",
+    marginRight: 10,
+  },
+
+  googleButtonText: {
+    color: "#10243A",
+    fontSize: 16,
+    fontWeight: "700",
   },
 
   secondaryButton: {

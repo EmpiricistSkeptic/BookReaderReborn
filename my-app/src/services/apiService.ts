@@ -1,9 +1,32 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BASE_URL } from "../constants/api";
+import {
+  clearAuthTokens,
+  getAccessToken,
+  getRefreshToken,
+  saveAuthTokens,
+} from "./authStorage";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type UploadProgressCallback = (progress: number) => void;
+
+type RefreshResult =
+  | { status: "ok"; access: string }
+  | { status: "invalid" }
+  | { status: "unavailable" };
+
+const PUBLIC_AUTH_ENDPOINTS = new Set([
+  "/auth/register/",
+  "/auth/login/",
+  "/auth/google/",
+  "/auth/refresh/",
+  "/auth/logout/",
+]);
+
+const API_REQUEST_TIMEOUT = 90_000;
+const REFRESH_REQUEST_TIMEOUT = 90_000;
+const UPLOAD_REQUEST_TIMEOUT = 120_000;
 
 // ============================================================
 // UNAUTHORIZED HANDLER
@@ -12,7 +35,7 @@ type UploadProgressCallback = (progress: number) => void;
 type UnauthorizedHandler = () => void;
 
 let onUnauthorized: UnauthorizedHandler | null = null;
-let refreshPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<RefreshResult> | null = null;
 
 export function setUnauthorizedHandler(
   handler: UnauthorizedHandler | null
@@ -20,60 +43,152 @@ export function setUnauthorizedHandler(
   onUnauthorized = handler;
 }
 
-async function performTokenRefresh(): Promise<string | null> {
-
-  const refreshToken = await AsyncStorage.getItem("refreshToken");
-
-  if (!refreshToken) {
-    return null;
-  }
-
-
+function isInvalidGoogleToken(responseText: string): boolean {
   try {
-    const response = await fetch(`${BASE_URL}/auth/refresh/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        refresh: refreshToken,
-      }),
-    });
-
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const data = await response.json();
-
-    if (!data.access || !data.refresh) {
-      return null;
-    }
-
-    await AsyncStorage.multiSet([
-      ["accessToken", data.access],
-      ["refreshToken", data.refresh],
-    ]);
-
-    return data.access;
-  } catch (error) {
-    console.error("[AUTH] Refresh network/error:", error);
-    return null;
+    const errorData = JSON.parse(responseText);
+    return errorData.code === "invalid_google_token";
+  } catch {
+    return false;
   }
 }
 
-async function requestNewAccessToken(): Promise<string | null> {
-  if (refreshPromise) {
-    return refreshPromise;
-  }
+// ============================================================
+// FETCH WITH TIMEOUT
+// ============================================================
 
-  refreshPromise = performTokenRefresh();
+interface ApiResponseData {
+  status: number;
+  text: string;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  config: RequestInit,
+  timeoutMs: number
+): Promise<ApiResponseData> {
+  const controller = new AbortController();
+
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
 
   try {
-    return await refreshPromise;
+    const response = await fetch(url, {
+      ...config,
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+
+    return {
+      status: response.status,
+      text,
+    };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Request timed out.");
+    }
+
+    throw error;
   } finally {
-    refreshPromise = null;
+    clearTimeout(timeoutId);
+  }
+}
+
+// ============================================================
+// TOKEN REFRESH
+// ============================================================
+
+async function performTokenRefresh(): Promise<RefreshResult> {
+  try {
+    const refreshToken = await getRefreshToken();
+
+    if (!refreshToken) {
+      return { status: "invalid" };
+    }
+
+    const response = await fetchWithTimeout(
+      `${BASE_URL}/auth/refresh/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          refresh: refreshToken,
+        }),
+      },
+      REFRESH_REQUEST_TIMEOUT
+    );
+
+    if (response.status === 400 || response.status === 401) {
+      return { status: "invalid" };
+    }
+
+    if (response.status < 200 || response.status >= 300) {
+      return { status: "unavailable" };
+    }
+
+    const data = JSON.parse(response.text);
+
+    if (
+      typeof data?.access !== "string" ||
+      typeof data?.refresh !== "string"
+    ) {
+      return { status: "unavailable" };
+    }
+
+    await saveAuthTokens(data.access, data.refresh);
+
+    return {
+      status: "ok",
+      access: data.access,
+    };
+  } catch (error) {
+    console.error("[AUTH] Refresh network/error:", error);
+    return { status: "unavailable" };
+  }
+}
+
+async function requestNewAccessToken(
+  usedAccessToken: string | null
+): Promise<RefreshResult> {
+  try {
+    const currentAccessToken = await getAccessToken();
+
+    // Another request may have already refreshed the token.
+    if (
+      currentAccessToken &&
+      currentAccessToken !== usedAccessToken
+    ) {
+      return {
+        status: "ok",
+        access: currentAccessToken,
+      };
+    }
+
+    // The session may have been cleared while this request was pending.
+    if (!currentAccessToken && usedAccessToken) {
+      return { status: "invalid" };
+    }
+
+    if (refreshPromise) {
+      return refreshPromise;
+    }
+
+    const currentRefreshPromise = performTokenRefresh();
+    refreshPromise = currentRefreshPromise;
+
+    try {
+      return await currentRefreshPromise;
+    } finally {
+      if (refreshPromise === currentRefreshPromise) {
+        refreshPromise = null;
+      }
+    }
+  } catch (error) {
+    console.error("[AUTH] Failed to obtain new access token:", error);
+    return { status: "unavailable" };
   }
 }
 
@@ -81,22 +196,19 @@ async function requestNewAccessToken(): Promise<string | null> {
 // XHR UPLOAD WITH REAL PROGRESS
 // ============================================================
 
-interface UploadResponse {
-  status: number;
-  text: string;
-}
-
 function sendUploadRequest(
   endpoint: string,
   method: HttpMethod,
   headers: HeadersInit,
   body: FormData,
   onUploadProgress: UploadProgressCallback
-): Promise<UploadResponse> {
+): Promise<ApiResponseData> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
 
     xhr.open(method, `${BASE_URL}${endpoint}`);
+
+    xhr.timeout = UPLOAD_REQUEST_TIMEOUT;
 
     Object.entries(headers as Record<string, string>).forEach(
       ([key, value]) => {
@@ -154,7 +266,11 @@ export async function apiRequest<T>(
   retry = true,
   onUploadProgress?: UploadProgressCallback
 ): Promise<T | null> {
-  let token = await AsyncStorage.getItem("accessToken");
+  const isPublicAuthEndpoint = PUBLIC_AUTH_ENDPOINTS.has(endpoint);
+
+  const token = isPublicAuthEndpoint
+    ? null
+    : await getAccessToken();
 
   const headers: HeadersInit = {
     ...(body instanceof FormData
@@ -200,10 +316,14 @@ export async function apiRequest<T>(
         }
       }
 
-      const response = await fetch(`${BASE_URL}${endpoint}`, config);
+      const response = await fetchWithTimeout(
+        `${BASE_URL}${endpoint}`,
+        config,
+        API_REQUEST_TIMEOUT
+      );
 
       responseStatus = response.status;
-      responseText = await response.text();
+      responseText = response.text;
     }
   } catch (error) {
     console.error("[API] Network error:", error);
@@ -226,13 +346,12 @@ export async function apiRequest<T>(
   if (
     responseStatus === 401 &&
     retry &&
-    endpoint !== "/auth/refresh/"
+    !isPublicAuthEndpoint &&
+    !isInvalidGoogleToken(responseText)
   ) {
+    const refreshResult = await requestNewAccessToken(token);
 
-    const newAccessToken = await requestNewAccessToken();
-
-    if (newAccessToken) {
-
+    if (refreshResult.status === "ok") {
       // При повторной загрузке начинаем отсчёт заново.
       onUploadProgress?.(0);
 
@@ -246,11 +365,18 @@ export async function apiRequest<T>(
       );
     }
 
-    await AsyncStorage.multiRemove([
-      "user",
-      "accessToken",
-      "refreshToken",
-    ]);
+    if (refreshResult.status === "unavailable") {
+      throw new Error("AUTH_REFRESH_UNAVAILABLE");
+    }
+
+    try {
+      await Promise.all([
+        clearAuthTokens(),
+        AsyncStorage.removeItem("user"),
+      ]);
+    } catch (error) {
+      console.error("[AUTH] Failed to clear expired session:", error);
+    }
 
     onUnauthorized?.();
 
@@ -262,7 +388,6 @@ export async function apiRequest<T>(
   // ============================================
 
   if (responseStatus < 200 || responseStatus >= 300) {
-
     let errorMessage =
       responseText || `Server error (${responseStatus})`;
 
@@ -270,6 +395,7 @@ export async function apiRequest<T>(
       const errorData = JSON.parse(responseText);
 
       errorMessage =
+        errorData.message ??
         errorData.error ??
         errorData.detail ??
         JSON.stringify(errorData);
@@ -289,5 +415,9 @@ export async function apiRequest<T>(
     return null;
   }
 
-  return JSON.parse(responseText) as T;
+  try {
+    return JSON.parse(responseText) as T;
+  } catch {
+    throw new Error("Invalid server response.");
+  }
 }
