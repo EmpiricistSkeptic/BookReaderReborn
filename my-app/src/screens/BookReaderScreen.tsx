@@ -45,6 +45,20 @@ const TAP_POS_THRESHOLD = 10;
 const PROGRESS_SAVE_DEBOUNCE_MS = 1500;
 const SETTINGS_SAVE_DEBOUNCE_MS = 1000;
 
+// expo-speech на Android стабильно работает с кодом без региона ("en", "es"),
+// а "en-US" в некоторых случаях молча откатывается на голос по умолчанию.
+const DEFAULT_SPEECH_LANGUAGE = 'en';
+
+const UNKNOWN_LANGUAGE_CODES = new Set(['und', 'mul', 'zxx', 'mis', 'unknown', '']);
+
+const normalizeBookLanguage = (raw?: string | null): string => {
+  const value = (raw ?? '').trim().replace('_', '-').toLowerCase();
+  if (UNKNOWN_LANGUAGE_CODES.has(value)) {
+    return DEFAULT_SPEECH_LANGUAGE;
+  }
+  return value.split('-')[0];
+};
+
 export type ThemeName = 'light' | 'sepia' | 'dark' | 'black';
 
 const themes: Record<ThemeName, ThemeConfig> = {
@@ -271,6 +285,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
               content: item.content,
             }))
         );
+
+        console.log('[TTS] book_language from API:', JSON.stringify(data.chapter.book_language));
 
         setStructuredContent(processedContent);
         setChapterData(data);
@@ -571,8 +587,34 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
       setSpeakingIdentifier(idStr);
 
+      // Защита от мусорных значений вроде "und" из метаданных EPUB
+      const language = normalizeBookLanguage(languageCode);
+
+      // --- ВРЕМЕННАЯ ОТЛАДКА (потом удалить) ---
+      console.log('[TTS] raw languageCode:', JSON.stringify(languageCode));
+      console.log('[TTS] normalized language:', language);
+      console.log('[TTS] text:', text.slice(0, 40));
+      (async () => {
+        try {
+          const voices = await Speech.getAvailableVoicesAsync();
+          const prefix = language.slice(0, 2).toLowerCase();
+          const matching = voices.filter((v) =>
+            v.language.toLowerCase().startsWith(prefix)
+          );
+          console.log(
+            `[TTS] voices matching "${prefix}":`,
+            matching.length,
+            matching.slice(0, 5).map((v) => `${v.identifier} (${v.language})`)
+          );
+        } catch (e) {
+          console.log('[TTS] getAvailableVoicesAsync failed:', e);
+        }
+      })();
+      // --- КОНЕЦ ОТЛАДКИ ---
+
       Speech.speak(text, {
-        language: languageCode,
+        language,
+        onStart: () => console.log('[TTS] started, language =', language),
         onDone: () => setSpeakingIdentifier(null),
         onStopped: () => setSpeakingIdentifier(null),
         onError: (error) => {
@@ -841,6 +883,11 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     [currentPage]
   );
 
+  const bookLanguage = useMemo(
+    () => normalizeBookLanguage(chapterData?.chapter?.book_language),
+    [chapterData?.chapter?.book_language]
+  );
+
   const currentTheme = themes[theme];
   const totalChapters = chapterData?.total_chapters || 0;
   const progressPercent = pages.length > 0 ? (currentPage / pages.length) * 100 : 0;
@@ -874,12 +921,12 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
           chunkTranslations={chunkTranslations}
           onSpeak={handleSpeak}
           speakingIdentifier={speakingIdentifier}
-          bookLanguage={chapterData?.chapter?.book_language || 'en-US'}
+          bookLanguage={bookLanguage}
           knownWords={knownWords}
         />
       </View>
     ),
-    [handleWordPress, currentTheme, fontSize, lineHeight, handleChunkTranslate, chunkTranslations, handleSpeak, speakingIdentifier, chapterData, knownWords]
+    [handleWordPress, currentTheme, fontSize, lineHeight, handleChunkTranslate, chunkTranslations, handleSpeak, speakingIdentifier, bookLanguage, knownWords]
   );
 
   // Стабильный extraData, чтобы FlatList не перерисовывал страницы без причины
@@ -927,9 +974,18 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
           <TouchableOpacity
             onPress={handlePhraseTranslate}
             accessibilityLabel="Translate selected phrase"
-            style={[styles.phraseTranslateButton, { backgroundColor: currentTheme.ui_bg }]}
+            style={[
+              styles.phraseTranslateButton,
+              {
+                backgroundColor: theme === 'black' ? '#4338CA' : currentTheme.ui_bg,
+              },
+            ]}
           >
-            <Ionicons name="language-outline" size={24} color={currentTheme.tint} />
+            <Ionicons
+              name="language-outline"
+              size={24}
+              color={theme === 'black' ? '#FFFFFF' : currentTheme.tint}
+            />
           </TouchableOpacity>
         ) : null}
 
@@ -978,7 +1034,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         theme={currentTheme}
         onChange={handleSheetChanges}
         onSpeak={handleSpeak}
-        bookLanguage={chapterData?.chapter?.book_language || 'en-US'}
+        bookLanguage={bookLanguage}
       />
       <ReadingStatsModal
         visible={statsModalVisible}
