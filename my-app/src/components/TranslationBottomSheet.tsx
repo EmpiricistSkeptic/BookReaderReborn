@@ -132,19 +132,30 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
   const transition = useRef(new Animated.Value(1)).current;
 
   const animateToPage = (page: 0 | 1) => {
-    transition.setValue(0);
     setCurrentPage(page);
-
-    Animated.timing(transition, {
-      toValue: 1,
-      duration: 220,
-      useNativeDriver: true,
-    }).start();
 
     if (page === 1) {
       onLoadAnalysis();
     }
   };
+
+  // Анимацию запускаем только после того, как React применил смену вкладки.
+  // Иначе нативная анимация стартует раньше, чем сменится содержимое:
+  // старая вкладка гаснет, снова проявляется и только потом заменяется новой.
+  const isFirstPageEffectRef = useRef(true);
+  useEffect(() => {
+    if (isFirstPageEffectRef.current) {
+      isFirstPageEffectRef.current = false;
+      return;
+    }
+
+    transition.setValue(0);
+    Animated.timing(transition, {
+      toValue: 1,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [currentPage, transition]);
 
   const goToPage = (page: 0 | 1) => {
     if (page === currentPage) return;
@@ -268,9 +279,15 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
                         styles.originalText,
                         isPhrase
                           ? styles.originalPhrase
-                          : originalText.length > 16 && styles.originalWordLong,
+                          : originalText.length > 16
+                            ? styles.originalWordLong
+                            : originalText.length > 11 && styles.originalWordMedium,
                         { color: theme.text },
                       ]}
+                      // Одно слово не переносим по буквам: при нехватке ширины уменьшаем шрифт
+                      numberOfLines={isPhrase ? undefined : 1}
+                      adjustsFontSizeToFit={!isPhrase}
+                      minimumFontScale={0.5}
                     >
                       {translationResult.original_text}
                     </Text>
@@ -532,6 +549,11 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     letterSpacing: -1.1,
     marginRight: 16,
+  },
+  originalWordMedium: {
+    fontSize: 32,
+    lineHeight: 39,
+    letterSpacing: -0.8,
   },
   originalWordLong: {
     fontSize: 28,

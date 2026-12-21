@@ -7,11 +7,17 @@ import {
   ActivityIndicator,
   StyleProp,
   TextStyle,
+  TextLayoutEvent,
+  GestureResponderEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { parseContentToWords } from '../utils/textParser';
 import { normalizeWord } from '../utils/normalizeWord';
+import { findNearestWord, LineBox, WordSpan } from '../utils/snapToWord';
 import { useSelection } from '../contexts/SelectionContext';
+
+// Радиус (px), в пределах которого промах по слову привязывается к ближайшему слову
+const SNAP_RADIUS = 16;
 
 // --- ИНТЕРФЕЙСЫ ---
 export interface ThemeConfig {
@@ -119,16 +125,21 @@ const TextChunk: React.FC<TextChunkProps> = ({
     [speakingIdentifier, chunkIndex]
   );
 
+  // Тап по кнопке не должен переключать шапку/футер (см. handleTouchEnd в BookReaderScreen)
   const handleTranslatePress = useCallback(() => {
+    wordTapHandledRef.current = true;
+
     if (!translationState) {
       onTranslateRequest();
     }
     setIsTranslationVisible((prev) => !prev);
-  }, [translationState, onTranslateRequest]);
+  }, [translationState, onTranslateRequest, wordTapHandledRef]);
 
   const handleSpeakPress = useCallback(() => {
+    wordTapHandledRef.current = true;
+
     onSpeak(content, `chunk-${chunkIndex}`, bookLanguage);
-  }, [onSpeak, content, chunkIndex, bookLanguage]);
+  }, [onSpeak, content, chunkIndex, bookLanguage, wordTapHandledRef]);
 
   // Текст диапазона слов вместе с пробелами между ними
   const buildPhraseText = useCallback(
@@ -207,6 +218,84 @@ const TextChunk: React.FC<TextChunkProps> = ({
     ]
   );
 
+  // --- Привязка промахов к ближайшему слову ---
+  const textRef = useRef<any>(null);
+  const linesRef = useRef<LineBox[]>([]);
+  const originRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Диапазоны слов в content (words в сумме дают content, как и в buildPhraseText)
+  const wordSpans = useMemo<WordSpan[]>(() => {
+    let offset = 0;
+    const spans: WordSpan[] = [];
+    for (const w of words) {
+      if (w.type === 'word') {
+        spans.push({
+          wordIndex: w.wordIndex,
+          text: w.text,
+          start: offset,
+          end: offset + w.text.length,
+        });
+      }
+      offset += w.text.length;
+    }
+    return spans;
+  }, [words]);
+
+  // Геометрия строк (перезаписывается при каждой перепагинации и смене шрифта)
+  const handleTextLayout = useCallback(
+    (e: TextLayoutEvent) => {
+      let cursor = 0;
+      linesRef.current = e.nativeEvent.lines.map(
+        (l: { text: string; x: number; y: number; width: number; height: number }) => {
+          const found = content.indexOf(l.text, cursor);
+          const start = found === -1 ? cursor : found;
+          cursor = start + l.text.length;
+          return { text: l.text, start, x: l.x, y: l.y, width: l.width, height: l.height };
+        }
+      );
+    },
+    [content]
+  );
+
+  // Позицию текста на экране снимаем в момент касания:
+  // страница может быть сдвинута свайпом или скроллом.
+  const handleTextPressIn = useCallback(() => {
+    textRef.current?.measure(
+      (_x: number, _y: number, _w: number, _h: number, pageX: number, pageY: number) => {
+        originRef.current = { x: pageX, y: pageY };
+      }
+    );
+  }, []);
+
+  const resolveTouchedWord = useCallback(
+    (e: GestureResponderEvent): WordSpan | null =>
+      findNearestWord(
+        linesRef.current,
+        wordSpans,
+        e.nativeEvent.pageX - originRef.current.x,
+        e.nativeEvent.pageY - originRef.current.y,
+        SNAP_RADIUS
+      ),
+    [wordSpans]
+  );
+
+  // Срабатывает только при промахе мимо слова (точное попадание обрабатывает Word)
+  const handleTextPress = useCallback(
+    (e: GestureResponderEvent) => {
+      const hit = resolveTouchedWord(e);
+      if (hit) handleWordPress(hit.text, hit.wordIndex);
+    },
+    [resolveTouchedWord, handleWordPress]
+  );
+
+  const handleTextLongPress = useCallback(
+    (e: GestureResponderEvent) => {
+      const hit = resolveTouchedWord(e);
+      if (hit) handleWordLongPress(hit.wordIndex);
+    },
+    [resolveTouchedWord, handleWordLongPress]
+  );
+
   // Диапазон выделения внутри этого чанка (null, если выделение не здесь)
   const phraseRange = useMemo(() => {
     if (!phraseSelection || phraseSelection.start.chunkIndex !== chunkIndex) {
@@ -233,7 +322,14 @@ const TextChunk: React.FC<TextChunkProps> = ({
           />
         </TouchableOpacity>
 
-        <Text style={[style, styles.textBlock]}>
+        <Text
+          ref={textRef}
+          style={[style, styles.textBlock]}
+          onTextLayout={handleTextLayout}
+          onPressIn={handleTextPressIn}
+          onPress={handleTextPress}
+          onLongPress={handleTextLongPress}
+        >
           {words.map((wordData, mapIndex) => {
             if (wordData.type === 'word') {
               return (
