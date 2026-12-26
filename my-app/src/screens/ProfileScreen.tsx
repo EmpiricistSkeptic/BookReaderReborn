@@ -18,6 +18,7 @@ import { AuthContext } from '../contexts/AuthContext';
 import { apiRequest } from '../services/apiService';
 import { linkGoogleAccount } from '../services/authService';
 import { useAppAlert } from '../components/AppAlert';
+import ReadingActivitySection from '../components/ReadingActivitySection';
 
 const { width } = Dimensions.get('window');
 
@@ -470,6 +471,8 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+
+        <ReadingActivitySection />
 
         {/* Sign Out Button */}
         <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>

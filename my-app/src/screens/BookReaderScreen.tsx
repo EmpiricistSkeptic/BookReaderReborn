@@ -27,6 +27,15 @@ import BookPage from '../components/BookPage';
 import Paginator, { StructuredItem, PageStyle } from '../components/Paginator';
 import ReadingStatsModal from '../components/ReadingStatsModal';
 import { useReadingStats } from '../hooks/useReadingStats';
+import {
+  generateUuidV4,
+  getDeviceId,
+  getDeviceTimezone,
+  submitPositionChange,
+  PositionChangeRequest,
+  ReadingNavigationType,
+} from '../services/readingActivityService';
+import { ManualPositionChangeQueue } from '../utils/manualPositionQueue';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -132,6 +141,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const { phraseSelection, clearPhraseSelection, wordTapHandledRef } = useSelection();
   const { stats: readingStats, recordWordClick } = useReadingStats(bookId);
   const [statsModalVisible, setStatsModalVisible] = useState<boolean>(false);
+  const [manualSaveError, setManualSaveError] = useState<string | null>(null);
+  const [unsavedManualCount, setUnsavedManualCount] = useState<number>(0);
 
   // --- Состояния ---
   const [chapterData, setChapterData] = useState<ChapterResponse | null>(null);
@@ -141,6 +152,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const [loading, setLoading] = useState<boolean>(true);
   const [isPaginating, setIsPaginating] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [displayPage, setDisplayPage] = useState<number>(1);
   const [controlsVisible, setControlsVisible] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemeName>('light');
   const [fontSize, setFontSize] = useState<number>(16);
@@ -158,6 +170,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
   // --- Рефы ---
   const flatListRef = useRef<FlatList<Page>>(null);
+  // Synchronous mirror of currentPage state, used to deduplicate rapid scroll callbacks.
+  const currentPageRef = useRef<number>(1);
   const controlsOpacity = useRef(new Animated.Value(1)).current;
   const bottomSheetRef = useRef<BottomSheet>(null);
   const touchStartTimestamp = useRef<number>(0);
@@ -172,6 +186,25 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const isFirstOpenRef = useRef<boolean>(true);
   const analysisRequestVersionRef = useRef<number>(0);
   const analysisRequestInFlightRef = useRef<boolean>(false);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const manualPageTargetRef = useRef<{ order: number; page: number } | null>(null);
+  const pendingChapterNavigationRef = useRef<{
+    previousOrder: number;
+    previousPage: number;
+  } | null>(null);
+  const lastPositionWasManualRef = useRef<boolean>(false);
+  const manualQueueRef = useRef<
+    ManualPositionChangeQueue<PositionChangeRequest> | null
+  >(null);
+  const readerMountedRef = useRef<boolean>(true);
+  const deviceIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    readerMountedRef.current = true;
+    return () => {
+      readerMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -199,6 +232,14 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
     loadSettings();
     fetchChapter(initialChapterOrder);
+
+    getDeviceId()
+      .then((deviceId) => {
+        deviceIdRef.current = deviceId;
+      })
+      .catch((error) => {
+        console.warn('[ReadingStreak] Failed to initialize device id:', error);
+      });
 
     return () => {
       Speech.stop();
@@ -291,7 +332,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         setStructuredContent(processedContent);
         setChapterData(data);
         setCurrentOrder(order);
+        currentPageRef.current = 1;
         setCurrentPage(1);
+        setDisplayPage(1);
         setIsPaginating(true);
         return true;
       } catch (e) {
@@ -332,6 +375,100 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       }
     },
     [bookId]
+  );
+
+  const getManualQueue = useCallback((): ManualPositionChangeQueue<PositionChangeRequest> => {
+    if (!manualQueueRef.current) {
+      manualQueueRef.current = new ManualPositionChangeQueue<PositionChangeRequest>(
+        async (payload) => {
+          const deviceId = deviceIdRef.current ?? (await getDeviceId());
+          deviceIdRef.current = deviceId;
+          await submitPositionChange(bookId, {
+            ...payload,
+            device_id: payload.device_id ?? deviceId,
+          });
+        },
+        {
+          onPendingCount: (count) => {
+            if (readerMountedRef.current) {
+              setUnsavedManualCount(count);
+            }
+          },
+          onFailure: (count) => {
+            if (readerMountedRef.current) {
+              setManualSaveError(
+                'Reading progress is not saved. Check your connection and retry.'
+              );
+              setUnsavedManualCount(count);
+            }
+          },
+          onSuccess: () => {
+            if (readerMountedRef.current) {
+              setManualSaveError(null);
+              setUnsavedManualCount(0);
+            }
+          },
+        }
+      );
+    }
+
+    return manualQueueRef.current;
+  }, [bookId]);
+
+  const retryManualSave = useCallback(() => {
+    const queue = manualQueueRef.current;
+    if (!queue || queue.pendingCount === 0) {
+      return;
+    }
+
+    if (readerMountedRef.current) {
+      setManualSaveError(null);
+    }
+    void queue.retry();
+  }, []);
+
+  const enqueueManualPositionChange = useCallback(
+    (
+      previousOrder: number,
+      previousPage: number,
+      targetOrder: number,
+      targetPage: number
+    ): Promise<void> => {
+      if (
+        previousOrder === targetOrder &&
+        previousPage === targetPage
+      ) {
+        return Promise.resolve();
+      }
+
+      if (!previousPage || previousPage <= 0 || targetPage <= 0) {
+        return Promise.resolve();
+      }
+
+      let navigationType: ReadingNavigationType;
+      if (targetOrder !== previousOrder) {
+        navigationType = 'chapter_change';
+      } else if (targetPage > previousPage) {
+        navigationType = 'page_forward';
+      } else if (targetPage < previousPage) {
+        navigationType = 'page_backward';
+      } else {
+        navigationType = 'other_navigation';
+      }
+
+      const payload: PositionChangeRequest = {
+        event_id: generateUuidV4(),
+        chapter_order: targetOrder,
+        last_read_page: targetPage,
+        navigation_type: navigationType,
+        timezone: getDeviceTimezone(),
+        previous_chapter_order: previousOrder,
+        previous_last_read_page: previousPage,
+      };
+
+      return getManualQueue().enqueue(payload);
+    },
+    [getManualQueue]
   );
 
   const saveSettings = useCallback(
@@ -411,7 +548,21 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   useEffect(() => {
     progressToSaveRef.current = { order: currentOrder, page: currentPage };
     if (isInitialChapterLoad.current) return;
-    if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+      debounceTimeoutRef.current = null;
+    }
+
+    const manualTarget = manualPageTargetRef.current;
+    if (
+      manualTarget &&
+      manualTarget.order === currentOrder &&
+      manualTarget.page === currentPage
+    ) {
+      manualPageTargetRef.current = null;
+      return;
+    }
+
     debounceTimeoutRef.current = setTimeout(() => {
       saveProgress(currentOrder, currentPage);
     }, PROGRESS_SAVE_DEBOUNCE_MS);
@@ -420,7 +571,10 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   useEffect(() => {
     return () => {
       if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
-      if (!isInitialChapterLoad.current) {
+      if (
+        !isInitialChapterLoad.current &&
+        !lastPositionWasManualRef.current
+      ) {
         saveProgress(progressToSaveRef.current.order, progressToSaveRef.current.page);
       }
     };
@@ -468,6 +622,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       const wasInitialChapterLoad = isInitialChapterLoad.current;
       const chapterLoadVersion = chapterLoadVersionRef.current;
       const chapterId = chapterData?.chapter?.id;
+      const pendingChapterNavigation = pendingChapterNavigationRef.current;
 
       let targetPageIndex = 0;
 
@@ -476,6 +631,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
           // Первое открытие изначальной главы:
           // используем сохранённую сервером страницу.
           targetPageIndex = Math.max(0, Math.min(initialLastReadPage - 1, totalPages - 1));
+        } else if (pendingChapterNavigation) {
+          // Ручной переход на другую главу всегда начинается с первой страницы.
+          targetPageIndex = 0;
         } else if (pendingPositionRestoreRef.current) {
           // Повторная пагинация после изменения шрифта:
           // восстанавливаем место по чанку и проценту.
@@ -524,35 +682,62 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
         const safePageIndex = Math.max(0, Math.min(targetPageIndex, totalPages - 1));
 
+        isProgrammaticScrollRef.current = true;
         if (flatListRef.current) {
           flatListRef.current.scrollToIndex({
             index: safePageIndex,
             animated: false,
           });
         }
+        setTimeout(() => {
+          isProgrammaticScrollRef.current = false;
+        }, 350);
 
         const pageToSave = safePageIndex + 1;
         progressToSaveRef.current = {
           order: currentOrder,
           page: pageToSave,
         };
+
+        if (pendingChapterNavigation) {
+          manualPageTargetRef.current = {
+            order: currentOrder,
+            page: pageToSave,
+          };
+          lastPositionWasManualRef.current = true;
+        }
+
+        currentPageRef.current = pageToSave;
         setCurrentPage(pageToSave);
+        setDisplayPage(pageToSave);
 
         isFirstOpenRef.current = false;
         pendingPositionRestoreRef.current = null;
 
         if (wasInitialChapterLoad) {
           void totalPagesSync.then(async (totalPagesSaved) => {
-            if (!totalPagesSaved) return;
             if (chapterLoadVersion !== chapterLoadVersionRef.current) return;
             if (progressToSaveRef.current.order !== currentOrder) return;
 
             isInitialChapterLoad.current = false;
 
             const latestProgress = progressToSaveRef.current;
-            if (latestProgress.order === currentOrder) {
-              await saveProgress(latestProgress.order, latestProgress.page);
+            if (latestProgress.order !== currentOrder) return;
+
+            const chapterNavigation = pendingChapterNavigationRef.current;
+            if (chapterNavigation) {
+              pendingChapterNavigationRef.current = null;
+              enqueueManualPositionChange(
+                chapterNavigation.previousOrder,
+                chapterNavigation.previousPage,
+                latestProgress.order,
+                latestProgress.page
+              );
+              return;
             }
+
+            if (!totalPagesSaved) return;
+            await saveProgress(latestProgress.order, latestProgress.page);
           });
         }
       }, 50);
@@ -566,6 +751,7 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
       chapterData,
       findRestoredPageIndex,
       saveProgress,
+      enqueueManualPositionChange,
     ]
   );
 
@@ -833,28 +1019,48 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
   const changeChapter = useCallback(
     async (newChapterOrder: number) => {
-      if (loading) return;
+      if (loading || isPaginating || isInitialChapterLoad.current) return;
 
       if (debounceTimeoutRef.current) {
         clearTimeout(debounceTimeoutRef.current);
         debounceTimeoutRef.current = null;
       }
 
-      // Сохраняем прогресс старой главы, если её пагинация завершена.
-      if (!isInitialChapterLoad.current) {
-        await saveProgress(currentOrder, currentPage);
-      }
+      // Capture the device-local reading position immediately before the
+      // user-initiated chapter navigation.
+      pendingChapterNavigationRef.current = {
+        previousOrder: currentOrder,
+        previousPage: currentPageRef.current,
+      };
 
-      await fetchChapter(newChapterOrder);
+      const loaded = await fetchChapter(newChapterOrder);
+      if (!loaded) {
+        pendingChapterNavigationRef.current = null;
+      }
     },
-    [loading, currentOrder, currentPage, fetchChapter, saveProgress]
+    [loading, isPaginating, currentOrder, fetchChapter]
   );
 
   // Кнопка «Главы» в шапке: открывает BookDetail, не плодя дубли в стеке.
   const handleOpenBookDetail = useCallback(async () => {
-    // Сохраняем прогресс явно, чтобы Detail при GET увидел свежие данные.
-    // Пока глава грузится или пагинируется, currentPage ещё недостоверна.
-    if (!loading && !isPaginating) {
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+      debounceTimeoutRef.current = null;
+    }
+
+    // Let queued manual position changes reach the server before navigating.
+    const manualQueue = manualQueueRef.current;
+    if (manualQueue && !manualQueue.hasFailed) {
+      await manualQueue.waitForIdle();
+    }
+
+    // Only use the legacy automatic save when the current position was not
+    // already persisted by a genuine position_changes event.
+    if (
+      !loading &&
+      !isPaginating &&
+      !lastPositionWasManualRef.current
+    ) {
       await saveProgress(currentOrder, currentPage);
     }
 
@@ -871,17 +1077,120 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     }
   }, [loading, isPaginating, currentOrder, currentPage, saveProgress, navigation, bookId]);
 
+  useEffect(() => {
+    const unsubscribe = (navigation as any).addListener(
+      'beforeRemove',
+      (event: any) => {
+        const manualQueue = manualQueueRef.current;
+        const pendingCount = manualQueue?.pendingCount ?? 0;
+        if (pendingCount === 0) {
+          return;
+        }
+
+        event.preventDefault();
+
+        const failed = manualQueue?.hasFailed ?? false;
+        const action = event.data?.action;
+
+        const leaveAnyway = () => {
+          manualQueue?.clear();
+          if (readerMountedRef.current) {
+            setManualSaveError(null);
+            setUnsavedManualCount(0);
+          }
+          if (action) {
+            navigation.dispatch(action);
+          } else {
+            navigation.goBack();
+          }
+        };
+
+        showAppAlert({
+          title: failed ? 'Reading progress not saved' : 'Saving reading position',
+          message: failed
+            ? `${pendingCount} reading position update${pendingCount === 1 ? '' : 's'} not confirmed by the server. Retry before leaving, or leave without saving.`
+            : 'Your latest reading position is still being confirmed by the server.',
+          type: 'warning',
+          buttons: [
+            { text: 'Stay', style: 'cancel' as const },
+            ...(failed
+              ? [{ text: 'Retry', onPress: retryManualSave }]
+              : []),
+            { text: 'Leave anyway', style: 'destructive' as const, onPress: leaveAnyway },
+          ],
+        });
+      }
+    );
+    return unsubscribe;
+  }, [navigation, retryManualSave, showAppAlert]);
+
   const goToNextChapter = () =>
-    !loading && chapterData && currentOrder < chapterData.total_chapters && changeChapter(currentOrder + 1);
-  const goToPrevChapter = () => !loading && currentOrder > 1 && changeChapter(currentOrder - 1);
+    !loading && !isPaginating && chapterData && currentOrder < chapterData.total_chapters && changeChapter(currentOrder + 1);
+  const goToPrevChapter = () => !loading && !isPaginating && currentOrder > 1 && changeChapter(currentOrder - 1);
 
   const handleScroll = useCallback(
     (event: { nativeEvent: { contentOffset: { x: number } } }) => {
+      if (isProgrammaticScrollRef.current) return;
+      if (loading || isPaginating || isInitialChapterLoad.current) return;
+
       const newPageNumber = Math.round(event.nativeEvent.contentOffset.x / screenWidth) + 1;
-      if (newPageNumber > 0 && newPageNumber !== currentPage) setCurrentPage(newPageNumber);
+      const previousPage = currentPageRef.current;
+
+      // The ref is updated synchronously below, so a duplicate callback for
+      // this same destination is ignored even before React re-renders.
+      if (newPageNumber <= 0 || newPageNumber === previousPage) return;
+
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+        debounceTimeoutRef.current = null;
+      }
+
+      const previousOrder = currentOrder;
+
+      currentPageRef.current = newPageNumber;
+      manualPageTargetRef.current = {
+        order: previousOrder,
+        page: newPageNumber,
+      };
+      lastPositionWasManualRef.current = true;
+
+      setCurrentPage(newPageNumber);
+      void enqueueManualPositionChange(
+        previousOrder,
+        previousPage,
+        previousOrder,
+        newPageNumber
+      );
     },
-    [currentPage]
+    [
+      currentOrder,
+      loading,
+      isPaginating,
+      enqueueManualPositionChange,
+    ]
   );
+
+  // Синхронизируем визуальный номер с фактической страницей.
+useEffect(() => {
+  setDisplayPage(currentPage);
+}, [currentPage]);
+
+// Обновляем номер страницы непосредственно во время свайпа.
+// Не затрагиваем сохранение прогресса и очередь событий.
+const handlePageIndicatorScroll = useCallback(
+  (event: { nativeEvent: { contentOffset: { x: number } } }) => {
+    if (isProgrammaticScrollRef.current) return;
+    if (loading || isPaginating || isInitialChapterLoad.current) return;
+
+    const page =
+      Math.round(event.nativeEvent.contentOffset.x / screenWidth) + 1;
+
+    if (page >= 1 && page <= pages.length) {
+      setDisplayPage(page);
+    }
+  },
+  [loading, isPaginating, pages.length]
+);
 
   const bookLanguage = useMemo(
     () => normalizeBookLanguage(chapterData?.chapter?.book_language),
@@ -890,7 +1199,9 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
   const currentTheme = themes[theme];
   const totalChapters = chapterData?.total_chapters || 0;
-  const progressPercent = pages.length > 0 ? (currentPage / pages.length) * 100 : 0;
+  const progressPercent = pages.length > 0
+    ? (displayPage / pages.length) * 100
+    : 0;
 
   const pageStyle: PageStyle = useMemo(
     () => ({
@@ -959,7 +1270,12 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
               horizontal
               pagingEnabled
               showsHorizontalScrollIndicator={false}
+              onScroll={handlePageIndicatorScroll}
+              scrollEventThrottle={16}
               onMomentumScrollEnd={handleScroll}
+              onScrollBeginDrag={() => {
+                isProgrammaticScrollRef.current = false;
+              }}
               getItemLayout={getItemLayout}
               removeClippedSubviews={true}
               windowSize={5}
@@ -1001,17 +1317,39 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
           onOpenStats={() => setStatsModalVisible(true)}
         />
 
+        {manualSaveError ? (
+          <View style={styles.syncErrorBanner}>
+            <Ionicons name="cloud-offline-outline" size={20} color="#F0C77A" />
+            <View style={styles.syncErrorContent}>
+              <Text style={styles.syncErrorTitle}>Reading progress not saved</Text>
+              <Text style={styles.syncErrorSubtitle} numberOfLines={2}>
+                {unsavedManualCount > 1
+                  ? `${unsavedManualCount} position updates pending. Tap Retry.`
+                  : 'Tap Retry to confirm this reading position.'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.syncRetryButton}
+              onPress={retryManualSave}
+              activeOpacity={0.85}
+              accessibilityLabel="Retry saving reading progress"
+            >
+              <Text style={styles.syncRetryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <ReaderFooter
           theme={currentTheme}
           themeName={theme}
           opacity={controlsOpacity}
           visible={controlsVisible}
-          currentPage={currentPage}
+          currentPage={displayPage}
           totalPages={pages.length}
           progressPercent={progressPercent}
           chapterOrder={currentOrder}
-          canGoPrev={!loading && currentOrder > 1}
-          canGoNext={!loading && !!chapterData && currentOrder < totalChapters}
+          canGoPrev={!loading && !isPaginating && currentOrder > 1}
+          canGoNext={!loading && !isPaginating && !!chapterData && currentOrder < totalChapters}
           onPrev={goToPrevChapter}
           onNext={goToNextChapter}
           fontSize={fontSize}
@@ -1053,6 +1391,55 @@ const styles = StyleSheet.create({
   statusContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   statusText: { marginTop: 15, fontSize: 16 },
   navText: { fontSize: 16 },
+  syncErrorBanner: {
+    position: 'absolute',
+    top: 92,
+    left: 14,
+    right: 14,
+    zIndex: 30,
+    elevation: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(58, 42, 24, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 199, 122, 0.35)',
+    borderRadius: 13,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 7,
+  },
+  syncErrorContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  syncErrorTitle: {
+    color: '#F7E4BE',
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  syncErrorSubtitle: {
+    color: 'rgba(246, 226, 192, 0.78)',
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  syncRetryButton: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(240, 199, 122, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 199, 122, 0.4)',
+  },
+  syncRetryText: {
+    color: '#F7E4BE',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   phraseTranslateButton: {
     position: 'absolute',
     right: 20,

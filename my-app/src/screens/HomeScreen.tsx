@@ -29,6 +29,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../contexts/AuthContext'; 
 import { useAppAlert } from '../components/AppAlert'; 
+import ReadingStreakCard from '../components/ReadingStreakCard';
+import {
+  fetchReadingStreak,
+  ReadingStreakSummary,
+} from '../services/readingActivityService';
 
 // Импорты ваших экранов 
 import AIAssistantScreen from './AIAssistantScreen'; 
@@ -81,7 +86,8 @@ interface LibraryNavigation {
       initialLastReadPage: number; 
     } 
   ): void; 
-} 
+  navigate(screen: 'Profile'): void;
+}
 
 type TabParamList = { 
   Library: undefined; 
@@ -376,8 +382,22 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
   const [uploading, setUploading] = useState<boolean>(false); 
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadFileName, setUploadFileName] = useState<string>('');
-  const [showUploadModal, setShowUploadModal] = useState<boolean>(false); 
+  const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
+  const [readingStreak, setReadingStreak] = useState<ReadingStreakSummary | null>(null);
+  const [streakLoading, setStreakLoading] = useState<boolean>(true);
   const insets = useSafeAreaInsets(); 
+
+  const fetchStreak = useCallback(async () => {
+    try {
+      setStreakLoading(true);
+      const streakData = await fetchReadingStreak();
+      setReadingStreak(streakData);
+    } catch (error) {
+      console.warn('Failed to load reading streak:', error);
+    } finally {
+      setStreakLoading(false);
+    }
+  }, []);
 
   const fetchBooks = useCallback(async () => { 
     try { 
@@ -398,7 +418,8 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
   useFocusEffect( 
     useCallback(() => { 
       fetchBooks(); 
-    }, [fetchBooks]) 
+      fetchStreak();
+    }, [fetchBooks, fetchStreak]) 
   ); 
 
   // Тап по карточке -> всегда экран глав. 
@@ -570,6 +591,11 @@ function LibraryScreen({ navigation }: LibraryScreenProps) {
             style={styles.subtitleUnderline} 
           /> 
         </View> 
+        <ReadingStreakCard
+          streak={readingStreak}
+          loading={streakLoading}
+          onPress={() => navigation.navigate('Profile')}
+        />
         <View style={styles.listContainer}> 
           <View style={styles.booksHeader}> 
             <Text style={styles.booksTitle}>My Library</Text> 
