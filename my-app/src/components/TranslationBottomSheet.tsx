@@ -66,6 +66,9 @@ interface TranslationBottomSheetProps {
   ) => void;
 
   bookLanguage: string;
+
+  onAddToFlashLingo?: () => void;
+  isAddingToFlashLingo?: boolean;
 }
 
 // ============================================================
@@ -123,6 +126,8 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
   onChange,
   onSpeak,
   bookLanguage,
+  onAddToFlashLingo,
+  isAddingToFlashLingo = false,
 }) => {
   const snapPoints = useMemo(() => ['40%', '70%'], []);
 
@@ -361,6 +366,42 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
                         ))}
                       </View>
                     </View>
+                  ) : null}
+
+                  {/* Add to FlashLingo */}
+                  {!isPhrase &&
+                  originalText.trim().length > 0 &&
+                  onAddToFlashLingo ? (
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      disabled={isAddingToFlashLingo}
+                      style={[
+                        styles.flashLingoButton,
+                        { borderColor: theme.tint },
+                        isAddingToFlashLingo && styles.flashLingoButtonDisabled,
+                      ]}
+                      onPress={onAddToFlashLingo}
+                    >
+                      {isAddingToFlashLingo ? (
+                        <ActivityIndicator size="small" color={theme.tint} />
+                      ) : (
+                        <Ionicons
+                          name="flash-outline"
+                          size={16}
+                          color={theme.tint}
+                        />
+                      )}
+                      <Text
+                        style={[
+                          styles.flashLingoButtonText,
+                          { color: theme.tint },
+                        ]}
+                      >
+                        {isAddingToFlashLingo
+                          ? 'Adding to FlashLingo…'
+                          : 'Add to FlashLingo'}
+                      </Text>
+                    </TouchableOpacity>
                   ) : null}
 
                   {/* Colophon */}
@@ -620,6 +661,28 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     fontStyle: 'italic',
+  },
+
+  // FLASHLINGO ACTION
+  flashLingoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginTop: 24,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 100,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    gap: 7,
+  },
+  flashLingoButtonDisabled: {
+    opacity: 0.6,
+  },
+  flashLingoButtonText: {
+    fontFamily: SERIF,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
 
   // COLOPHON

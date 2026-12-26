@@ -16,6 +16,30 @@ type RefreshResult =
   | { status: "invalid" }
   | { status: "unavailable" };
 
+export class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+  payload?: unknown;
+
+  constructor(message: string, status: number, payload?: unknown) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.payload = payload;
+
+    if (
+      payload &&
+      typeof payload === "object" &&
+      "code" in payload &&
+      typeof (payload as { code?: unknown }).code === "string"
+    ) {
+      this.code = (payload as { code: string }).code;
+    }
+
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
 const PUBLIC_AUTH_ENDPOINTS = new Set([
   "/auth/register/",
   "/auth/login/",
@@ -390,9 +414,11 @@ export async function apiRequest<T>(
   if (responseStatus < 200 || responseStatus >= 300) {
     let errorMessage =
       responseText || `Server error (${responseStatus})`;
+    let errorPayload: unknown = null;
 
     try {
       const errorData = JSON.parse(responseText);
+      errorPayload = errorData;
 
       errorMessage =
         errorData.message ??
@@ -403,7 +429,13 @@ export async function apiRequest<T>(
       // Ответ сервера не является JSON.
     }
 
-    throw new Error(errorMessage);
+    throw new ApiRequestError(
+      typeof errorMessage === "string"
+        ? errorMessage
+        : String(errorMessage),
+      responseStatus,
+      errorPayload
+    );
   }
 
   // Сервер подтвердил успешное завершение загрузки.
@@ -420,4 +452,77 @@ export async function apiRequest<T>(
   } catch {
     throw new Error("Invalid server response.");
   }
+}
+
+// ============================================================
+// FLASHLINGO INTEGRATION
+// ============================================================
+
+export interface FlashLingoStatusResponse {
+  connected: boolean;
+  connected_at?: string | null;
+}
+
+export interface FlashLingoConnectResponse {
+  connected: boolean;
+}
+
+export interface FlashLingoDuplicateEntry {
+  text?: string;
+  translations?: string[];
+}
+
+export interface FlashLingoTransferRequest {
+  book_id: number;
+  word: string;
+  request_id: string;
+  allow_duplicate: boolean;
+}
+
+export interface FlashLingoTransferSuccess {
+  status?: string;
+  flashcard?: {
+    id?: number;
+    text?: string;
+    translations?: string[];
+  };
+  category?: {
+    id?: number;
+    name?: string;
+  };
+  language_pair?: {
+    learning_language?: string;
+    native_language?: string;
+  };
+}
+
+export async function getFlashLingoStatus(): Promise<FlashLingoStatusResponse | null> {
+  return apiRequest<FlashLingoStatusResponse>(
+    "/integrations/flashlingo/status/",
+    "GET"
+  );
+}
+
+export async function connectFlashLingo(): Promise<FlashLingoConnectResponse | null> {
+  return apiRequest<FlashLingoConnectResponse>(
+    "/integrations/flashlingo/connect/",
+    "POST"
+  );
+}
+
+export async function disconnectFlashLingo(): Promise<FlashLingoConnectResponse | null> {
+  return apiRequest<FlashLingoConnectResponse>(
+    "/integrations/flashlingo/connect/",
+    "DELETE"
+  );
+}
+
+export async function transferFlashLingoWord(
+  payload: FlashLingoTransferRequest
+): Promise<FlashLingoTransferSuccess | null> {
+  return apiRequest<FlashLingoTransferSuccess>(
+    "/integrations/flashlingo/words/",
+    "POST",
+    payload
+  );
 }

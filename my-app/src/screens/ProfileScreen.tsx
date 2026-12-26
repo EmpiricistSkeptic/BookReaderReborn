@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,18 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 
 import { AuthContext } from '../contexts/AuthContext';
-import { apiRequest } from '../services/apiService';
+import {
+  apiRequest,
+  connectFlashLingo,
+  disconnectFlashLingo,
+  getFlashLingoStatus,
+  FlashLingoStatusResponse,
+} from '../services/apiService';
+import { getFlashLingoErrorMessage } from '../utils/flashlingoErrors';
 import { linkGoogleAccount } from '../services/authService';
 import { useAppAlert } from '../components/AppAlert';
 import ReadingActivitySection from '../components/ReadingActivitySection';
@@ -95,6 +103,17 @@ export default function ProfileScreen() {
   const [showLanguageModal, setShowLanguageModal] = useState<boolean>(false);
   const [showLevelModal, setShowLevelModal] = useState<boolean>(false);
   const [modalType, setModalType] = useState<ModalType>('');
+  const [flashLingoStatus, setFlashLingoStatus] =
+    useState<FlashLingoStatusResponse | null>(null);
+  const [flashLingoStatusLoading, setFlashLingoStatusLoading] =
+    useState<boolean>(true);
+  const [flashLingoStatusError, setFlashLingoStatusError] =
+    useState<string | null>(null);
+  const [flashLingoAction, setFlashLingoAction] = useState<
+    'connect' | 'disconnect' | null
+  >(null);
+  const flashLingoStatusRequestRef = useRef<number>(0);
+  const flashLingoActionRef = useRef<'connect' | 'disconnect' | null>(null);
 
   useEffect(() => {
     if (profileUrl) {
@@ -103,6 +122,167 @@ export default function ProfileScreen() {
       setLoading(false);
     }
   }, [profileUrl]);
+
+  const loadFlashLingoStatus = useCallback(async (): Promise<boolean> => {
+    const version = ++flashLingoStatusRequestRef.current;
+
+    setFlashLingoStatusLoading(true);
+    setFlashLingoStatusError(null);
+
+    try {
+      const statusData = await getFlashLingoStatus();
+
+      if (version !== flashLingoStatusRequestRef.current) {
+        return false;
+      }
+
+      if (!statusData || typeof statusData.connected !== 'boolean') {
+        setFlashLingoStatus(null);
+        setFlashLingoStatusError('Could not check FlashLingo connection.');
+        return false;
+      }
+
+      setFlashLingoStatus({
+        connected: statusData.connected === true,
+        connected_at: statusData.connected_at ?? null,
+      });
+      return statusData.connected === true;
+    } catch (error) {
+      if (version !== flashLingoStatusRequestRef.current) {
+        return false;
+      }
+
+      setFlashLingoStatus(null);
+      setFlashLingoStatusError(
+        getFlashLingoErrorMessage(
+          error,
+          'Could not check FlashLingo connection.'
+        )
+      );
+      return false;
+    } finally {
+      if (version === flashLingoStatusRequestRef.current) {
+        setFlashLingoStatusLoading(false);
+      }
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFlashLingoStatus();
+      return () => {
+        flashLingoStatusRequestRef.current += 1;
+      };
+    }, [loadFlashLingoStatus])
+  );
+
+  const handleConnectFlashLingo = async () => {
+    if (flashLingoActionRef.current) return;
+
+    flashLingoActionRef.current = 'connect';
+    setFlashLingoAction('connect');
+
+    try {
+      const result = await connectFlashLingo();
+
+      if (result?.connected !== true) {
+        throw new Error('FLASHLINGO_CONNECT_NOT_CONFIRMED');
+      }
+
+      const connected = await loadFlashLingoStatus();
+
+      if (!connected) {
+        showAppAlert({
+          title: 'Connection not verified',
+          message: 'Reopen your profile to check the FlashLingo connection.',
+          type: 'warning',
+        });
+        return;
+      }
+
+      showAppAlert({
+        title: 'FlashLingo connected',
+        message: 'BookLingo is now connected to your FlashLingo account.',
+        type: 'success',
+      });
+    } catch (error) {
+      showAppAlert({
+        title: 'Could not connect FlashLingo',
+        message:
+          error instanceof Error &&
+          error.message === 'FLASHLINGO_CONNECT_NOT_CONFIRMED'
+            ? 'FlashLingo did not confirm the connection. Please try again.'
+            : getFlashLingoErrorMessage(
+                error,
+                'Could not connect FlashLingo. Please try again.'
+              ),
+        type: 'error',
+      });
+    } finally {
+      flashLingoActionRef.current = null;
+      setFlashLingoAction(null);
+    }
+  };
+
+  const performFlashLingoDisconnect = async () => {
+    if (flashLingoActionRef.current) return;
+
+    flashLingoActionRef.current = 'disconnect';
+    setFlashLingoAction('disconnect');
+
+    try {
+      const result = await disconnectFlashLingo();
+
+      if (result?.connected !== false) {
+        throw new Error('FLASHLINGO_DISCONNECT_NOT_CONFIRMED');
+      }
+
+      await loadFlashLingoStatus();
+
+      showAppAlert({
+        title: 'FlashLingo disconnected',
+        message: 'Your existing flashcards in FlashLingo were not deleted.',
+        type: 'success',
+      });
+    } catch (error) {
+      showAppAlert({
+        title: 'Could not disconnect FlashLingo',
+        message:
+          error instanceof Error &&
+          error.message === 'FLASHLINGO_DISCONNECT_NOT_CONFIRMED'
+            ? 'FlashLingo did not confirm the disconnection. Please try again.'
+            : getFlashLingoErrorMessage(
+                error,
+                'Could not disconnect FlashLingo. Please try again.'
+              ),
+        type: 'error',
+      });
+    } finally {
+      flashLingoActionRef.current = null;
+      setFlashLingoAction(null);
+    }
+  };
+
+  const handleDisconnectFlashLingo = () => {
+    if (flashLingoActionRef.current) return;
+
+    showAppAlert({
+      title: 'Disconnect FlashLingo',
+      message:
+        'Your existing flashcards in FlashLingo will not be deleted.',
+      type: 'warning',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: () => {
+            void performFlashLingoDisconnect();
+          },
+        },
+      ],
+    });
+  };
 
   const loadProfile = async () => {
     if (!profileUrl) return;
@@ -470,6 +650,107 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             )}
           </View>
+        </View>
+
+        {/* FlashLingo integration */}
+        <View style={styles.settingsContainer}>
+          <Text style={styles.sectionTitle}>Integrations</Text>
+
+          <View style={[styles.settingItem, styles.flashLingoSettingItem]}>
+            <View style={styles.settingIcon}>
+              <Ionicons name="flash-outline" size={22} color="#AFC9E6" />
+            </View>
+
+            <View style={styles.settingContent}>
+              <Text style={styles.settingLabel}>FlashLingo</Text>
+              <Text
+                style={[
+                  styles.settingValue,
+                  flashLingoStatus?.connected && styles.googleConnectedText,
+                ]}
+              >
+                {flashLingoStatusLoading && flashLingoStatus === null
+                  ? 'Checking connection…'
+                  : flashLingoStatusError
+                    ? 'Status unavailable'
+                    : flashLingoStatus?.connected
+                      ? 'Connected'
+                      : 'Not connected'}
+              </Text>
+            </View>
+
+            {!flashLingoStatusLoading && flashLingoStatus ? (
+              flashLingoStatus.connected ? (
+                <TouchableOpacity
+                  style={[
+                    styles.googleConnectButton,
+                    styles.flashLingoDisconnectButton,
+                    (flashLingoAction !== null || flashLingoStatusLoading) &&
+                      styles.disabledButton,
+                  ]}
+                  onPress={handleDisconnectFlashLingo}
+                  disabled={flashLingoAction !== null || flashLingoStatusLoading}
+                  activeOpacity={0.85}
+                >
+                  {flashLingoAction === 'disconnect' ? (
+                    <ActivityIndicator size="small" color="#F4F8FF" />
+                  ) : (
+                    <>
+                      <Ionicons name="unlink-outline" size={15} color="#F4F8FF" />
+                      <Text style={styles.googleConnectButtonText}>
+                        Disconnect
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[
+                    styles.googleConnectButton,
+                    (flashLingoAction !== null || flashLingoStatusLoading) &&
+                      styles.disabledButton,
+                  ]}
+                  onPress={() => {
+                    void handleConnectFlashLingo();
+                  }}
+                  disabled={flashLingoAction !== null || flashLingoStatusLoading}
+                  activeOpacity={0.85}
+                >
+                  {flashLingoAction === 'connect' ? (
+                    <ActivityIndicator size="small" color="#F4F8FF" />
+                  ) : (
+                    <>
+                      <Ionicons name="link-outline" size={15} color="#F4F8FF" />
+                      <Text style={styles.googleConnectButtonText}>
+                        Connect
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )
+            ) : null}
+          </View>
+
+          {flashLingoStatusError && !flashLingoStatusLoading ? (
+            <View style={styles.flashLingoStatusErrorRow}>
+              <Text style={styles.flashLingoStatusErrorText}>
+                {flashLingoStatusError}
+              </Text>
+              <TouchableOpacity
+                style={styles.flashLingoRetryButton}
+                onPress={() => {
+                  void loadFlashLingoStatus();
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.flashLingoRetryText}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          <Text style={styles.flashLingoHint}>
+            Words you add while reading are sent to your connected FlashLingo account.
+          </Text>
         </View>
 
         <ReadingActivitySection />
@@ -1161,5 +1442,40 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.6,
+  },
+  flashLingoSettingItem: {
+    borderBottomWidth: 0,
+  },
+  flashLingoDisconnectButton: {
+    backgroundColor: 'rgba(183,69,82,0.16)',
+    borderColor: 'rgba(233,157,165,0.28)',
+  },
+  flashLingoStatusErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    gap: 10,
+  },
+  flashLingoStatusErrorText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#E99DA5',
+  },
+  flashLingoRetryButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(66,106,154,0.25)',
+  },
+  flashLingoRetryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#AFC9E6',
+  },
+  flashLingoHint: {
+    fontSize: 12,
+    color: 'rgba(220,235,250,0.45)',
+    marginTop: 8,
+    lineHeight: 17,
   },
 });
