@@ -69,6 +69,7 @@ interface TranslationBottomSheetProps {
 
   onAddToFlashLingo?: () => void;
   isAddingToFlashLingo?: boolean;
+  isAddedToFlashLingo?: boolean;
 }
 
 // ============================================================
@@ -128,6 +129,7 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
   bookLanguage,
   onAddToFlashLingo,
   isAddingToFlashLingo = false,
+  isAddedToFlashLingo = false,
 }) => {
   const snapPoints = useMemo(() => ['40%', '70%'], []);
 
@@ -369,16 +371,16 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
                   ) : null}
 
                   {/* Add to FlashLingo */}
-                  {!isPhrase &&
-                  originalText.trim().length > 0 &&
+                  {originalText.trim().length > 0 &&
                   onAddToFlashLingo ? (
                     <TouchableOpacity
                       activeOpacity={0.75}
-                      disabled={isAddingToFlashLingo}
+                      disabled={isAddingToFlashLingo || isAddedToFlashLingo}
                       style={[
                         styles.flashLingoButton,
                         { borderColor: theme.tint },
-                        isAddingToFlashLingo && styles.flashLingoButtonDisabled,
+                        (isAddingToFlashLingo || isAddedToFlashLingo) &&
+                          styles.flashLingoButtonDisabled,
                       ]}
                       onPress={onAddToFlashLingo}
                     >
@@ -386,7 +388,11 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
                         <ActivityIndicator size="small" color={theme.tint} />
                       ) : (
                         <Ionicons
-                          name="flash-outline"
+                          name={
+                            isAddedToFlashLingo
+                              ? 'checkmark-circle-outline'
+                              : 'flash-outline'
+                          }
                           size={16}
                           color={theme.tint}
                         />
@@ -399,7 +405,9 @@ const TranslationBottomSheet: React.FC<TranslationBottomSheetProps> = ({
                       >
                         {isAddingToFlashLingo
                           ? 'Adding to FlashLingo…'
-                          : 'Add to FlashLingo'}
+                          : isAddedToFlashLingo
+                            ? 'Added to FlashLingo'
+                            : 'Add to FlashLingo'}
                       </Text>
                     </TouchableOpacity>
                   ) : null}

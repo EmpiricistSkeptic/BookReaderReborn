@@ -89,7 +89,7 @@ export function getFlashLingoErrorMessage(
 
   switch (error.code) {
     case "flashlingo_not_connected":
-      return "Connect FlashLingo in your profile before adding words.";
+      return "Connect FlashLingo in your Profile before adding entries.";
     case "google_account_not_connected":
       return "Connect your Google account in your BookLingo profile first.";
     case "flashlingo_account_not_linked":
@@ -97,7 +97,17 @@ export function getFlashLingoErrorMessage(
     case "flashlingo_account_inactive":
       return "Your FlashLingo account is inactive.";
     case "flashlingo_language_pair_not_found":
-      return "Create the exact language pair in FlashLingo for this book's language and your native language, then try again.";
+      return "Create the exact language pair in FlashLingo for these languages, then try again.";
+    case "flashlingo_language_not_supported":
+      return "One of this entry's languages is not supported by FlashLingo. Update the entry's languages or choose supported languages.";
+    case "translation_language_not_configured":
+      return "This entry has an invalid saved language configuration and cannot be sent to FlashLingo.";
+    case "translation_text_invalid":
+      return "This entry has no text to send. Add text and try again.";
+    case "translation_too_long":
+      return "This entry is longer than 255 characters and cannot be sent to FlashLingo.";
+    case "translation_not_found":
+      return "This dictionary entry no longer exists.";
     case "flashlingo_not_configured":
     case "integration_not_configured":
       return "FlashLingo integration is not configured. Please try again later.";
@@ -106,9 +116,9 @@ export function getFlashLingoErrorMessage(
     case "flashcard_generation_failed":
       return "FlashLingo could not generate this flashcard. Please try again.";
     case "duplicate_exists":
-      return "A flashcard for this word already exists in this language pair.";
+      return "A flashcard for this text already exists in this language pair.";
     case "idempotency_conflict":
-      return "This request was already used with different data. Try adding the word again.";
+      return "This request conflicts with an earlier operation. Try again.";
     case "book_not_found":
       return "Book not found or no longer available.";
     case "book_language_not_configured":
@@ -116,7 +126,7 @@ export function getFlashLingoErrorMessage(
     case "native_language_not_configured":
       return "Set your native language in your BookLingo profile first.";
     case "invalid_request":
-      return "Invalid request. Check the selected word and try again.";
+      return "Invalid request. Check the entry and try again.";
     default:
       break;
   }

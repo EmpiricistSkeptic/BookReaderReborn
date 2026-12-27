@@ -19,14 +19,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Speech from 'expo-speech';
 import BottomSheet from '@gorhom/bottom-sheet';
 
-import { apiRequest, transferFlashLingoWord } from '../services/apiService';
-import {
-  getFlashLingoDuplicateEntries,
-  getFlashLingoErrorMessage,
-  isFlashLingoDuplicateError,
-  isFlashLingoIdempotencyConflict,
-} from '../utils/flashlingoErrors';
-import { generateFlashLingoRequestId } from '../utils/flashlingoRequestId';
+import { useFocusEffect } from '@react-navigation/native';
+import { apiRequest } from '../services/apiService';
+import { useFlashLingoTransfer } from '../hooks/useFlashLingoTransfer';
 import TranslationBottomSheet, { TranslationResult, TextAnalysis, ChunkTranslationState, ThemeConfig } from '../components/TranslationBottomSheet';
 import { processTextToStructuredChunks } from '../utils/textProcessor';
 import { normalizeWord } from '../utils/normalizeWord';
@@ -141,16 +136,15 @@ interface ReadingPositionSnapshot {
   progress: number;
 }
 
-interface PendingFlashLingoTransfer {
-  bookId: number;
-  word: string;
-  requestId: string;
-  allowDuplicate: boolean;
-}
-
 const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }) => {
   const { user } = useAuth();
   const { showAppAlert, appAlert } = useAppAlert();
+  const {
+    transferredIds,
+    transferringIds,
+    syncTransferredStatus,
+    transferEntry,
+  } = useFlashLingoTransfer({ showAppAlert });
   const { bookId, initialChapterOrder, initialLastReadPage = 1 } = route.params;
   const { phraseSelection, clearPhraseSelection, wordTapHandledRef } = useSelection();
   const { stats: readingStats, recordWordClick } = useReadingStats(bookId);
@@ -181,9 +175,6 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const [speakingIdentifier, setSpeakingIdentifier] = useState<string | null>(null);
   const [knownWords, setKnownWords] = useState<Set<string>>(() => new Set());
   const [translatedPhraseText, setTranslatedPhraseText] = useState<string | null>(null);
-  const [isAddingToFlashLingo, setIsAddingToFlashLingo] = useState<boolean>(false);
-  const pendingFlashLingoTransferRef = useRef<PendingFlashLingoTransfer | null>(null);
-  const flashLingoTransferInFlightRef = useRef<boolean>(false);
 
   // --- Рефы ---
   const flatListRef = useRef<FlatList<Page>>(null);
@@ -215,13 +206,62 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   >(null);
   const readerMountedRef = useRef<boolean>(true);
   const deviceIdRef = useRef<string | null>(null);
+  const flashLingoStatusSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingFlashLingoStatusIdRef = useRef<number | null>(null);
+  const isFlashLingoSheetVisibleRef = useRef<boolean>(false);
 
   useEffect(() => {
     readerMountedRef.current = true;
     return () => {
       readerMountedRef.current = false;
+      if (flashLingoStatusSyncTimerRef.current !== null) {
+        clearTimeout(flashLingoStatusSyncTimerRef.current);
+        flashLingoStatusSyncTimerRef.current = null;
+      }
+      pendingFlashLingoStatusIdRef.current = null;
     };
   }, []);
+
+  const currentFlashLingoTranslationId = useMemo(() => {
+    const id = translationResult?.id;
+    return typeof id === 'number' && Number.isInteger(id) && id > 0
+      ? id
+      : null;
+  }, [translationResult?.id]);
+
+  const refreshFlashLingoStatusFor = useCallback(
+    (translationId: number | null) => {
+      if (translationId === null) return;
+
+      pendingFlashLingoStatusIdRef.current = translationId;
+      if (flashLingoStatusSyncTimerRef.current !== null) return;
+
+      // Coalesce near-simultaneous triggers (result load, sheet open, focus)
+      // into one status request while keeping the backend as source of truth.
+      flashLingoStatusSyncTimerRef.current = setTimeout(() => {
+        flashLingoStatusSyncTimerRef.current = null;
+        const pendingId = pendingFlashLingoStatusIdRef.current;
+        pendingFlashLingoStatusIdRef.current = null;
+        if (pendingId !== null) {
+          void syncTransferredStatus([pendingId]);
+        }
+      }, 50);
+    },
+    [syncTransferredStatus]
+  );
+
+  useEffect(() => {
+    if (currentFlashLingoTranslationId === null) return;
+    refreshFlashLingoStatusFor(currentFlashLingoTranslationId);
+  }, [currentFlashLingoTranslationId, refreshFlashLingoStatusFor]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (currentFlashLingoTranslationId !== null) {
+        refreshFlashLingoStatusFor(currentFlashLingoTranslationId);
+      }
+    }, [currentFlashLingoTranslationId, refreshFlashLingoStatusFor])
+  );
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -919,153 +959,26 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     }
   }, [phraseSelection, bookId, translationService, structuredContent]);
 
-  const sendFlashLingoWord = async (operation: PendingFlashLingoTransfer) => {
-    if (flashLingoTransferInFlightRef.current) return;
-
-    flashLingoTransferInFlightRef.current = true;
-    setIsAddingToFlashLingo(true);
-
-    try {
-      await transferFlashLingoWord({
-        book_id: operation.bookId,
-        word: operation.word,
-        request_id: operation.requestId,
-        allow_duplicate: operation.allowDuplicate,
-      });
-
-      pendingFlashLingoTransferRef.current = null;
-
-      showAppAlert({
-        title: 'Added to FlashLingo',
-        message: `"${operation.word}" was added to FlashLingo.`,
-        type: 'success',
-      });
-    } catch (error) {
-      if (isFlashLingoDuplicateError(error)) {
-        const duplicates = getFlashLingoDuplicateEntries(error);
-        const existingTranslations = (duplicates[0]?.translations ?? []).join(', ');
-        const message =
-          existingTranslations.length > 0
-            ? `A flashcard for "${operation.word}" already exists in FlashLingo (${existingTranslations}). Add it anyway?`
-            : `A flashcard for "${operation.word}" already exists in FlashLingo for this language pair. Add it anyway?`;
-
-        showAppAlert({
-          title: 'Word already in FlashLingo',
-          message,
-          type: 'warning',
-          buttons: [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-              onPress: () => {
-                const current = pendingFlashLingoTransferRef.current;
-                if (current?.requestId === operation.requestId) {
-                  pendingFlashLingoTransferRef.current = null;
-                }
-              },
-            },
-            {
-              text: 'Add anyway',
-              style: 'default',
-              onPress: () => {
-                const current = pendingFlashLingoTransferRef.current;
-                if (!current || current.requestId !== operation.requestId) {
-                  return;
-                }
-                const next: PendingFlashLingoTransfer = {
-                  ...current,
-                  allowDuplicate: true,
-                };
-                pendingFlashLingoTransferRef.current = next;
-                void sendFlashLingoWord(next);
-              },
-            },
-          ],
-        });
-      } else if (isFlashLingoIdempotencyConflict(error)) {
-        const current = pendingFlashLingoTransferRef.current;
-        if (current?.requestId === operation.requestId) {
-          pendingFlashLingoTransferRef.current = null;
-        }
-        showAppAlert({
-          title: 'Could not add word',
-          message: getFlashLingoErrorMessage(
-            error,
-            'This request conflicted with an earlier one. Try adding the word again.'
-          ),
-          type: 'error',
-        });
-      } else {
-        showAppAlert({
-          title: 'Could not add word',
-          message: getFlashLingoErrorMessage(
-            error,
-            'Could not add the word to FlashLingo. Please try again.'
-          ),
-          type: 'error',
-        });
-      }
-    } finally {
-      flashLingoTransferInFlightRef.current = false;
-      setIsAddingToFlashLingo(false);
-    }
-  };
-
-  const handleAddToFlashLingo = () => {
-    if (flashLingoTransferInFlightRef.current || isAddingToFlashLingo) {
-      return;
-    }
-
-    const numericBookId = Number(bookId);
-    if (!Number.isInteger(numericBookId) || numericBookId <= 0) {
+  const handleAddToFlashLingo = useCallback(() => {
+    const translationId = translationResult?.id;
+    if (
+      typeof translationId !== 'number' ||
+      !Number.isInteger(translationId) ||
+      translationId <= 0
+    ) {
       showAppAlert({
         title: 'Cannot add to FlashLingo',
-        message: 'Book information is unavailable.',
+        message: 'Translation information is unavailable. Please try again.',
         type: 'error',
       });
       return;
     }
 
-    const word = (translationResult?.original_text ?? '').trim();
-    if (!word) {
-      showAppAlert({
-        title: 'Cannot add to FlashLingo',
-        message: 'Select a word to add to FlashLingo.',
-        type: 'error',
-      });
-      return;
-    }
-
-    const current = pendingFlashLingoTransferRef.current;
-    let operation: PendingFlashLingoTransfer;
-
-    if (current && current.bookId === numericBookId && current.word === word) {
-      operation = current;
-    } else {
-      let requestId: string;
-      try {
-        requestId = generateFlashLingoRequestId();
-      } catch {
-        showAppAlert({
-          title: 'Cannot add to FlashLingo',
-          message:
-            'Secure request generation is unavailable on this device. Please try again.',
-          type: 'error',
-        });
-        return;
-      }
-
-      operation = {
-        bookId: numericBookId,
-        word,
-        requestId,
-        allowDuplicate: false,
-      };
-    }
-
-    pendingFlashLingoTransferRef.current = operation;
-    void sendFlashLingoWord(operation);
-  };
+    transferEntry({
+      id: translationId,
+      original_text: translationResult?.original_text ?? '',
+    });
+  }, [translationResult, transferEntry, showAppAlert]);
 
   const loadTextAnalysis = useCallback(async () => {
     const translationId = translationResult?.id;
@@ -1146,11 +1059,24 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const handleSheetChanges = useCallback(
     (index: number) => {
       if (index === -1) {
+        isFlashLingoSheetVisibleRef.current = false;
         clearPhraseSelection();
         setTranslatedPhraseText(null);
+        return;
+      }
+
+      if (!isFlashLingoSheetVisibleRef.current) {
+        isFlashLingoSheetVisibleRef.current = true;
+        if (currentFlashLingoTranslationId !== null) {
+          refreshFlashLingoStatusFor(currentFlashLingoTranslationId);
+        }
       }
     },
-    [clearPhraseSelection]
+    [
+      clearPhraseSelection,
+      currentFlashLingoTranslationId,
+      refreshFlashLingoStatusFor,
+    ]
   );
 
   const handleTouchStart = (event: GestureResponderEvent) => {
@@ -1539,7 +1465,14 @@ const handlePageIndicatorScroll = useCallback(
         onSpeak={handleSpeak}
         bookLanguage={bookLanguage}
         onAddToFlashLingo={handleAddToFlashLingo}
-        isAddingToFlashLingo={isAddingToFlashLingo}
+        isAddingToFlashLingo={
+          currentFlashLingoTranslationId !== null &&
+          transferringIds.has(currentFlashLingoTranslationId)
+        }
+        isAddedToFlashLingo={
+          currentFlashLingoTranslationId !== null &&
+          transferredIds.has(currentFlashLingoTranslationId)
+        }
       />
       <ReadingStatsModal
         visible={statsModalVisible}

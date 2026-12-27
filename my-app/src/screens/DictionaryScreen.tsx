@@ -11,6 +11,7 @@ import * as Clipboard from "expo-clipboard";
 import { apiRequest } from "../services/apiService";
 import { useFocusEffect } from "@react-navigation/native";
 import { useAppAlert } from "../components/AppAlert";
+import { useFlashLingoTransfer } from "../hooks/useFlashLingoTransfer";
 
 // ============================================================
 // TYPES
@@ -141,10 +142,13 @@ interface WordCardProps {
   expanded: boolean;
   isAnalyzing: boolean;
   isDeleting: boolean;
+  isTransferred: boolean;
+  isTransferring: boolean;
   onToggleExpand: () => void;
   onAnalyze: () => void;
   onDelete: () => void;
   onCopy: (text: string) => void;
+  onAddToFlashLingo: () => void;
 }
 
 // ============================================================
@@ -155,7 +159,7 @@ const LANGUAGES: Record<string, string> = {
   ru: "Russian", en: "English", de: "German", fr: "French", es: "Spanish",
   it: "Italian", pt: "Portuguese", pl: "Polish", nl: "Dutch", ja: "Japanese",
   zh: "Chinese", ko: "Korean", ar: "Arabic", hi: "Hindi", tr: "Turkish",
-  uk: "Ukrainian", bg: "Bulgarian", cs: "Czech",
+  uk: "Ukrainian", bg: "Bulgarian", cs: "Czech", id: "Indonesian",
 };
 
 const SERVICES: Record<string, string> = {
@@ -313,6 +317,12 @@ ExpandableText.displayName = "ExpandableText";
 export default function DictionaryScreen() {
   const insets = useSafeAreaInsets();
   const { showAppAlert, appAlert } = useAppAlert();
+  const {
+    transferredIds,
+    transferringIds,
+    syncTransferredStatus,
+    transferEntry,
+  } = useFlashLingoTransfer({ showAppAlert });
 
   // SEARCH
   const [query, setQuery] = useState("");
@@ -329,6 +339,7 @@ export default function DictionaryScreen() {
   const [words, setWords] = useState<TranslationEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMoreLoading, setIsMoreLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [nextPageQuery, setNextPageQuery] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState(0);
   const [filteredCount, setFilteredCount] = useState(0);
@@ -484,6 +495,21 @@ export default function DictionaryScreen() {
     }, [fetchTranslations])
   );
 
+  // SYNC PERSISTENT FLASHLINGO STATUS FOR LOADED ENTRIES
+  useEffect(() => {
+    if (words.length === 0) return;
+    void syncTransferredStatus(words.map((item) => item.id));
+  }, [words, syncTransferredStatus]);
+
+  // PULL TO REFRESH
+  const handleRefresh = useCallback(() => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    void fetchTranslations(null, queryParamsRef.current).finally(() => {
+      setIsRefreshing(false);
+    });
+  }, [fetchTranslations, isRefreshing]);
+
   // LOAD MORE
   const handleLoadMore = useCallback(() => {
     const next = nextPageQueryRef.current;
@@ -619,13 +645,27 @@ export default function DictionaryScreen() {
         expanded={expandedIds.has(item.id)}
         isAnalyzing={analyzingIds.has(item.id)}
         isDeleting={deletingIds.has(item.id)}
+        isTransferred={transferredIds.has(item.id)}
+        isTransferring={transferringIds.has(item.id)}
         onToggleExpand={() => toggleExpanded(item.id)}
         onAnalyze={() => handleAnalyze(item.id)}
         onDelete={() => handleDelete(item)}
         onCopy={handleCopy}
+        onAddToFlashLingo={() => transferEntry(item)}
       />
     ),
-    [expandedIds, analyzingIds, deletingIds, toggleExpanded, handleAnalyze, handleDelete, handleCopy]
+    [
+      expandedIds,
+      analyzingIds,
+      deletingIds,
+      transferredIds,
+      transferringIds,
+      toggleExpanded,
+      handleAnalyze,
+      handleDelete,
+      handleCopy,
+      transferEntry,
+    ]
   );
 
   // ACTIVE FILTER COUNT
@@ -778,6 +818,8 @@ export default function DictionaryScreen() {
               showsVerticalScrollIndicator={false}
               onEndReached={handleLoadMore}
               onEndReachedThreshold={0.5}
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
               ListFooterComponent={
                 isMoreLoading ? (
                   <View style={styles.footerLoader}>
@@ -911,7 +953,19 @@ export default function DictionaryScreen() {
 // ============================================================
 
 const WordCard: React.FC<WordCardProps> = React.memo(
-  ({ item, expanded, isAnalyzing, isDeleting, onToggleExpand, onAnalyze, onDelete, onCopy }) => {
+  ({
+    item,
+    expanded,
+    isAnalyzing,
+    isDeleting,
+    isTransferred,
+    isTransferring,
+    onToggleExpand,
+    onAnalyze,
+    onDelete,
+    onCopy,
+    onAddToFlashLingo,
+  }) => {
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(14)).current;
 
@@ -1018,6 +1072,44 @@ const WordCard: React.FC<WordCardProps> = React.memo(
                 </Text>
               </View>
             )}
+
+            {/* FLASHLINGO TRANSFER */}
+            <View style={styles.flashLingoActionRow}>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                style={[
+                  styles.flashLingoAction,
+                  isTransferred && styles.flashLingoActionTransferred,
+                  (isTransferring || isDeleting) && styles.flashLingoActionDisabled,
+                ]}
+                onPress={onAddToFlashLingo}
+                disabled={isTransferred || isTransferring || isDeleting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isTransferred || isTransferring || isDeleting }}
+              >
+                {isTransferring ? (
+                  <ActivityIndicator size="small" color="#8ED5FC" />
+                ) : (
+                  <Ionicons
+                    name={isTransferred ? "checkmark-circle" : "flash-outline"}
+                    size={16}
+                    color={isTransferred ? "#7FD7A5" : "#8ED5FC"}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.flashLingoActionText,
+                    isTransferred && styles.flashLingoActionTextTransferred,
+                  ]}
+                >
+                  {isTransferring
+                    ? "Adding to FlashLingo..."
+                    : isTransferred
+                      ? "Added to FlashLingo"
+                      : "Add to FlashLingo"}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             {/* ANALYSIS STATUS */}
             {!analysis ? (
@@ -1714,6 +1806,27 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   alternativesPreviewText: { color: "rgba(221,232,243,0.70)", fontSize: 13, lineHeight: 19 },
+  flashLingoActionRow: { marginTop: 12, flexDirection: "row" },
+  flashLingoAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "rgba(72,121,172,0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(142,213,252,0.18)",
+  },
+  flashLingoActionTransferred: {
+    backgroundColor: "rgba(65,145,103,0.12)",
+    borderColor: "rgba(127,215,165,0.16)",
+  },
+  flashLingoActionDisabled: { opacity: 0.55 },
+  flashLingoActionText: { color: "#8ED5FC", fontSize: 12, fontWeight: "700" },
+  flashLingoActionTextTransferred: { color: "#7FD7A5" },
   analysisActionRow: {
     marginTop: 15,
     flexDirection: "row",

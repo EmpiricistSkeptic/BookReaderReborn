@@ -481,6 +481,8 @@ export interface FlashLingoTransferRequest {
 
 export interface FlashLingoTransferSuccess {
   status?: string;
+  translation_id?: number;
+  flashlingo_flashcard_id?: number | null;
   flashcard?: {
     id?: number;
     text?: string;
@@ -494,6 +496,16 @@ export interface FlashLingoTransferSuccess {
     learning_language?: string;
     native_language?: string;
   };
+}
+
+export interface FlashLingoDictionaryTransferRequest {
+  translation_id: number;
+  request_id: string;
+  allow_duplicate: boolean;
+}
+
+export interface FlashLingoDictionaryStatusResponse {
+  transferred_translation_ids: number[];
 }
 
 export async function getFlashLingoStatus(): Promise<FlashLingoStatusResponse | null> {
@@ -525,4 +537,58 @@ export async function transferFlashLingoWord(
     "POST",
     payload
   );
+}
+
+export async function transferFlashLingoDictionaryEntry(
+  payload: FlashLingoDictionaryTransferRequest
+): Promise<FlashLingoTransferSuccess | null> {
+  return apiRequest<FlashLingoTransferSuccess>(
+    "/integrations/flashlingo/dictionary/",
+    "POST",
+    payload
+  );
+}
+
+const FLASHLINGO_STATUS_BATCH_SIZE = 100;
+
+export async function getFlashLingoDictionaryStatus(
+  translationIds: number[]
+): Promise<FlashLingoDictionaryStatusResponse> {
+  const uniqueIds = Array.from(
+    new Set(
+      translationIds.filter(
+        (id) => Number.isInteger(id) && id > 0
+      )
+    )
+  );
+
+  if (uniqueIds.length === 0) {
+    return { transferred_translation_ids: [] };
+  }
+
+  const transferred = new Set<number>();
+  for (
+    let offset = 0;
+    offset < uniqueIds.length;
+    offset += FLASHLINGO_STATUS_BATCH_SIZE
+  ) {
+    const batch = uniqueIds.slice(
+      offset,
+      offset + FLASHLINGO_STATUS_BATCH_SIZE
+    );
+    const query = batch.join(",");
+    const response = await apiRequest<FlashLingoDictionaryStatusResponse>(
+      `/integrations/flashlingo/dictionary/status/?translation_ids=${query}`,
+      "GET"
+    );
+    if (response?.transferred_translation_ids) {
+      for (const id of response.transferred_translation_ids) {
+        if (Number.isInteger(id) && id > 0) {
+          transferred.add(id);
+        }
+      }
+    }
+  }
+
+  return { transferred_translation_ids: Array.from(transferred).sort((a, b) => a - b) };
 }
