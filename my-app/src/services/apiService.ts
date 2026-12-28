@@ -49,6 +49,7 @@ const PUBLIC_AUTH_ENDPOINTS = new Set([
 ]);
 
 const API_REQUEST_TIMEOUT = 90_000;
+const FLASHLINGO_TRANSFER_REQUEST_TIMEOUT = 120_000;
 const REFRESH_REQUEST_TIMEOUT = 90_000;
 const UPLOAD_REQUEST_TIMEOUT = 120_000;
 
@@ -288,7 +289,8 @@ export async function apiRequest<T>(
   body?: object | FormData,
   extraHeaders: HeadersInit = {},
   retry = true,
-  onUploadProgress?: UploadProgressCallback
+  onUploadProgress?: UploadProgressCallback,
+  timeoutMs: number = API_REQUEST_TIMEOUT
 ): Promise<T | null> {
   const isPublicAuthEndpoint = PUBLIC_AUTH_ENDPOINTS.has(endpoint);
 
@@ -343,7 +345,7 @@ export async function apiRequest<T>(
       const response = await fetchWithTimeout(
         `${BASE_URL}${endpoint}`,
         config,
-        API_REQUEST_TIMEOUT
+        timeoutMs
       );
 
       responseStatus = response.status;
@@ -385,7 +387,8 @@ export async function apiRequest<T>(
         body,
         extraHeaders,
         false,
-        onUploadProgress
+        onUploadProgress,
+        timeoutMs
       );
     }
 
@@ -535,7 +538,11 @@ export async function transferFlashLingoWord(
   return apiRequest<FlashLingoTransferSuccess>(
     "/integrations/flashlingo/words/",
     "POST",
-    payload
+    payload,
+    {},
+    true,
+    undefined,
+    FLASHLINGO_TRANSFER_REQUEST_TIMEOUT
   );
 }
 
@@ -545,7 +552,11 @@ export async function transferFlashLingoDictionaryEntry(
   return apiRequest<FlashLingoTransferSuccess>(
     "/integrations/flashlingo/dictionary/",
     "POST",
-    payload
+    payload,
+    {},
+    true,
+    undefined,
+    FLASHLINGO_TRANSFER_REQUEST_TIMEOUT
   );
 }
 
