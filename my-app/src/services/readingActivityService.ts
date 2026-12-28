@@ -171,7 +171,7 @@ export async function submitPositionChange(
   while (true) {
     try {
       const result = await apiRequest<PositionChangeResponse>(
-        `/books/${bookId}/position_changes/`,
+        `/books/${bookId}/position_changes/?include_streak=false`,
         'POST',
         payload
       );

@@ -54,6 +54,7 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const TAP_TIME_THRESHOLD = 250;
 const TAP_POS_THRESHOLD = 10;
 const PROGRESS_SAVE_DEBOUNCE_MS = 1500;
+const PROGRESS_TIMING_LOG_THRESHOLD_MS = 1000;
 const SETTINGS_SAVE_DEBOUNCE_MS = 1000;
 
 // expo-speech на Android стабильно работает с кодом без региона ("en", "es"),
@@ -204,6 +205,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   const manualQueueRef = useRef<
     ManualPositionChangeQueue<PositionChangeRequest> | null
   >(null);
+  const manualEventEnqueuedAtRef = useRef<Map<string, number>>(new Map());
+  const manualQueueBusySinceRef = useRef<number | null>(null);
   const readerMountedRef = useRef<boolean>(true);
   const deviceIdRef = useRef<string | null>(null);
   const flashLingoStatusSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -438,12 +441,35 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
     if (!manualQueueRef.current) {
       manualQueueRef.current = new ManualPositionChangeQueue<PositionChangeRequest>(
         async (payload) => {
+          const enqueuedAt = manualEventEnqueuedAtRef.current.get(payload.event_id);
+          manualEventEnqueuedAtRef.current.delete(payload.event_id);
+          const queueWaitMs =
+            enqueuedAt !== undefined ? Date.now() - enqueuedAt : null;
+          const requestStartedAt = Date.now();
           const deviceId = deviceIdRef.current ?? (await getDeviceId());
           deviceIdRef.current = deviceId;
-          await submitPositionChange(bookId, {
-            ...payload,
-            device_id: payload.device_id ?? deviceId,
-          });
+          let failed = false;
+          try {
+            await submitPositionChange(bookId, {
+              ...payload,
+              device_id: payload.device_id ?? deviceId,
+            });
+          } catch (error) {
+            failed = true;
+            throw error;
+          } finally {
+            const requestMs = Date.now() - requestStartedAt;
+            if (
+              queueWaitMs !== null &&
+              (queueWaitMs >= PROGRESS_TIMING_LOG_THRESHOLD_MS ||
+                requestMs >= PROGRESS_TIMING_LOG_THRESHOLD_MS ||
+                failed)
+            ) {
+              console.warn(
+                `[ReadingProgress] position change timing: queue_wait_ms=${queueWaitMs} request_ms=${requestMs} failed=${failed}`
+              );
+            }
+          }
         },
         {
           onPendingCount: (count) => {
@@ -460,6 +486,16 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
             }
           },
           onSuccess: () => {
+            const busySince = manualQueueBusySinceRef.current;
+            manualQueueBusySinceRef.current = null;
+            if (busySince !== null) {
+              const totalMs = Date.now() - busySince;
+              if (totalMs >= PROGRESS_TIMING_LOG_THRESHOLD_MS) {
+                console.warn(
+                  `[ReadingProgress] position queue idle timing: total_ms=${totalMs}`
+                );
+              }
+            }
             if (readerMountedRef.current) {
               setManualSaveError(null);
               setUnsavedManualCount(0);
@@ -523,7 +559,13 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
         previous_last_read_page: previousPage,
       };
 
-      return getManualQueue().enqueue(payload);
+      const queue = getManualQueue();
+      const enqueuedAt = Date.now();
+      manualEventEnqueuedAtRef.current.set(payload.event_id, enqueuedAt);
+      if (queue.pendingCount === 0 && manualQueueBusySinceRef.current === null) {
+        manualQueueBusySinceRef.current = enqueuedAt;
+      }
+      return queue.enqueue(payload);
     },
     [getManualQueue]
   );
@@ -1185,6 +1227,8 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
 
         const leaveAnyway = () => {
           manualQueue?.clear();
+          manualEventEnqueuedAtRef.current.clear();
+          manualQueueBusySinceRef.current = null;
           if (readerMountedRef.current) {
             setManualSaveError(null);
             setUnsavedManualCount(0);
