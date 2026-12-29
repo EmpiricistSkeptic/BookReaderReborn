@@ -38,6 +38,7 @@ import {
   ReadingNavigationType,
 } from '../services/readingActivityService';
 import { ManualPositionChangeQueue } from '../utils/manualPositionQueue';
+import { ManualPositionLeaveGuard } from '../utils/manualPositionLeaveGuard';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -1211,52 +1212,69 @@ const BookReaderScreen: React.FC<BookReaderScreenProps> = ({ route, navigation }
   }, [loading, isPaginating, currentOrder, currentPage, saveProgress, navigation, bookId]);
 
   useEffect(() => {
-    const unsubscribe = (navigation as any).addListener(
-      'beforeRemove',
-      (event: any) => {
-        const manualQueue = manualQueueRef.current;
-        const pendingCount = manualQueue?.pendingCount ?? 0;
-        if (pendingCount === 0) {
-          return;
+    const leaveGuard = new ManualPositionLeaveGuard<unknown>({
+      getQueue: () => manualQueueRef.current,
+      isActive: () => readerMountedRef.current,
+      dispatchAction: (action) => {
+        if (action) {
+          navigation.dispatch(action as any);
+        } else {
+          navigation.goBack();
         }
-
-        event.preventDefault();
-
-        const failed = manualQueue?.hasFailed ?? false;
-        const action = event.data?.action;
-
-        const leaveAnyway = () => {
-          manualQueue?.clear();
-          manualEventEnqueuedAtRef.current.clear();
-          manualQueueBusySinceRef.current = null;
-          if (readerMountedRef.current) {
-            setManualSaveError(null);
-            setUnsavedManualCount(0);
-          }
-          if (action) {
-            navigation.dispatch(action);
-          } else {
-            navigation.goBack();
-          }
-        };
-
+      },
+      showSavingWarning: (_pendingCount, handlers) => {
         showAppAlert({
-          title: failed ? 'Reading progress not saved' : 'Saving reading position',
-          message: failed
-            ? `${pendingCount} reading position update${pendingCount === 1 ? '' : 's'} not confirmed by the server. Retry before leaving, or leave without saving.`
-            : 'Your latest reading position is still being confirmed by the server.',
+          title: 'Saving reading position',
+          message: 'Your latest reading position is still being confirmed by the server.',
           type: 'warning',
           buttons: [
             { text: 'Stay', style: 'cancel' as const },
-            ...(failed
-              ? [{ text: 'Retry', onPress: retryManualSave }]
-              : []),
-            { text: 'Leave anyway', style: 'destructive' as const, onPress: leaveAnyway },
+            {
+              text: 'Leave anyway',
+              style: 'destructive' as const,
+              onPress: handlers.leaveAnyway,
+            },
           ],
         });
+      },
+      showFailedWarning: (pendingCount, handlers) => {
+        showAppAlert({
+          title: 'Reading progress not saved',
+          message: `${pendingCount} reading position update${pendingCount === 1 ? '' : 's'} not confirmed by the server. Retry before leaving, or leave without saving.`,
+          type: 'warning',
+          buttons: [
+            { text: 'Stay', style: 'cancel' as const },
+            { text: 'Retry', onPress: handlers.retry },
+            {
+              text: 'Leave anyway',
+              style: 'destructive' as const,
+              onPress: handlers.leaveAnyway,
+            },
+          ],
+        });
+      },
+      onLeaveAnyway: () => {
+        manualQueueRef.current?.clear();
+        manualEventEnqueuedAtRef.current.clear();
+        manualQueueBusySinceRef.current = null;
+        if (readerMountedRef.current) {
+          setManualSaveError(null);
+          setUnsavedManualCount(0);
+        }
+      },
+      onRetry: retryManualSave,
+    });
+
+    const unsubscribe = (navigation as any).addListener(
+      'beforeRemove',
+      (event: any) => {
+        leaveGuard.handleBeforeRemove(event);
       }
     );
-    return unsubscribe;
+    return () => {
+      leaveGuard.dispose();
+      unsubscribe();
+    };
   }, [navigation, retryManualSave, showAppAlert]);
 
   const goToNextChapter = () =>
